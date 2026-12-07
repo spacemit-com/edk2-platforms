@@ -1,0 +1,60 @@
+## @file
+#
+#  SpacemiT K3 eSPI host controller DXE driver.
+#
+#  Copyright (c) 2026, SpacemiT Co., Ltd. All rights reserved.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001A
+  BASE_NAME                      = SpacemitK3EspiDxe
+  FILE_GUID                      = 5C2E7B40-9A18-4E6D-8F31-7B0A2D4C61E9
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = EspiDxeEntryPoint
+
+[Sources]
+  EspiDxe.c
+  EspiDxe.h
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  Silicon/Spacemit/SpacemitPkg.dec
+  Silicon/Spacemit/K3/K3.dec
+
+[LibraryClasses]
+  BaseLib
+  DebugLib
+  IoLib
+  PcdLib
+  TimerLib
+  UefiBootServicesTableLib
+  MemoryAllocationLib
+  MemoryManagementLib
+  UefiDriverEntryPoint
+
+[Protocols]
+  gSpacemitK3SkuSelectDoneProtocolGuid             ## CONSUMES
+  gSpacemitSiliconClockCtrlProtocolGuid    ## CONSUMES
+  gSpacemitSiliconPinCtrlProtocolGuid      ## CONSUMES
+  gSpacemitEspiProtocolGuid              ## PRODUCES
+
+[Pcd]
+  gSpacemitK3TokenSpaceGuid.PcdEspiModeEnable
+
+[FixedPcd]
+  gSpacemitK3TokenSpaceGuid.PcdEspiRegBase
+  gSpacemitK3TokenSpaceGuid.PcdEspiIoBaseAddress
+  gSpacemitK3TokenSpaceGuid.PcdEspiIoSize
+  gSpacemitK3TokenSpaceGuid.PcdEspiShmBaseAddress
+  gSpacemitK3TokenSpaceGuid.PcdEspiShmSize
+  gSpacemitK3TokenSpaceGuid.PcdEspiOpFreqMhz
+  gSpacemitK3TokenSpaceGuid.PcdEspiWatchdogTimeout
+  gSpacemitK3TokenSpaceGuid.PcdEspiChannelMask
+
+[Depex]
+  gSpacemitK3SkuSelectDoneProtocolGuid AND gSpacemitSiliconClockCtrlProtocolGuid AND gSpacemitSiliconPinCtrlProtocolGuid

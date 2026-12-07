@@ -16,6 +16,7 @@
   Include
 
 [LibraryClasses]
+  EcPldmUpdateLib|Include/Library/EcPldmUpdateLib.h
   SpacemitSecLib|Include/Library/SpacemitSecLib.h
   SpacemitSecHelperLib|Include/Library/SpacemitSecHelperLib.h
   BoardPinctrlMapLib|Include/Library/BoardPinctrlMapLib.h
@@ -26,6 +27,7 @@
   gShellEepromHiiGuid = {0xF75BF9A8, 0x839E, 0xFF56, {0xFE, 0x5A, 0xFF, 0xC5, 0x33, 0xA4, 0xD8, 0x17}}
   gShellI2cHiiGuid = {0x7B5E10A5, 0xEE0F, 0xEF74, {0x33, 0xAB, 0x2C, 0x2F, 0x41, 0xB7, 0xA6, 0x80}}
   gShellTlvToolHiiGuid = {0xBBD99B79, 0xFAFD, 0x4732, {0x9A, 0xA5, 0xF4, 0xFA, 0x06, 0x51, 0x0F, 0xFB}}
+  gShellEctoolHiiGuid  = {0xC2D4F37A, 0x8E1B, 0x4F05, {0xB3, 0x6C, 0xA2, 0x78, 0x5D, 0x9E, 0x14, 0xC8}}
   gSpacemitProductVariableGuid = {0x4F556D5E, 0xCF38, 0xCDF8, {0x22, 0x9C, 0x01, 0x78, 0xD0, 0x0F, 0xF0, 0x43}}
   gEfiSystemFmpCapsuleImageTypeIdGuid = {0x6BEF1C3D, 0x132B, 0x45F0, { 0x84, 0xF8, 0x5D, 0xB2, 0x33, 0x0A, 0x46, 0xF5}}
   gSpacemitDwGmacNonDiscoverableDeviceGuid = { 0x9783afa9, 0x73db, 0xd04a, { 0xd4, 0xf4, 0xde, 0x24, 0x68, 0x4e, 0x17, 0xad }}
@@ -49,14 +51,19 @@
   gPlatformManagerFormsetGuid  = {0x2faa29ba, 0x0cf4, 0x4dcf, {0x86, 0x69, 0x4a, 0x44, 0x53, 0x2a, 0x69, 0x4f}}
   gPlatformManagerEntryEventGuid = {0x9ce8ecb7, 0x0e87, 0x4ae0, {0x90, 0x66, 0xc1, 0x3d, 0xfa, 0xfb, 0x6d, 0x36}}
   gPlatformManagerExitEventGuid  = {0x8dca33d6, 0x13cb, 0x4272, {0x81, 0x67, 0xe9, 0x97, 0x97, 0x9f, 0xdd, 0x50}}
+  gSpacemitEcI2cControllerGuid = { 0xAAFE37C1, 0x517C, 0x42D3, { 0xA2, 0xAC, 0xFA, 0x38, 0x83, 0x45, 0xED, 0x6D } }
+  gRt7451I2cDeviceGuid = { 0xE7A87C9F, 0xC5E8, 0x4F23, { 0x83, 0xA3, 0x45, 0xA2, 0x5C, 0xA5, 0xE6, 0xF9 } }
 
 [Ppis]
 
 [Protocols]
+  gSpacemitEcHostProtocolGuid = {0x5cbb0b4a, 0xfbe1, 0x43c7, {0xa0, 0xa4, 0x0a, 0x21, 0x88, 0xdc, 0x94, 0xa7}}
+  gSpacemitEspiProtocolGuid = {0x9e8a4f21, 0x3b6c, 0x4d0a, {0xa1, 0x77, 0x2c, 0x55, 0x6d, 0x9b, 0xe3, 0x14}}
   gSpacemitSpiMasterProtocolGuid = {0xc37b64e7, 0x7352, 0x4560, {0xac, 0xc2, 0x68, 0xca, 0xdc, 0x13, 0xce, 0x67}}
   gSpacemitSpiFlashProtocolGuid  = {0x9b70b19b, 0x8a29, 0x4651, {0x90, 0x36, 0x2c, 0x6a, 0xae, 0xae, 0x9e, 0xe7}}
   gEfiI2cDeviceGuid = { 0xAC5DAA9E, 0x4D7B, 0x4C36, { 0x9E, 0x37, 0x48, 0xC7, 0x9A, 0xC5, 0x31, 0x2D }}
   gSpacemitEepromProtocolGuid = {0x59fc3843, 0xd8d4, 0x40aa, {0xae, 0x07, 0x38, 0x96, 0x71, 0x38, 0x50, 0x00}}
+  gSpacemitTypeCOrientationProtocolGuid = {0x2d9f21a4, 0x6b3c, 0x4e58, {0x9a, 0x1d, 0x7c, 0x4b, 0x2e, 0x88, 0x30, 0x11}}
   gSpacemitTlvInfoProtocolGuid = { 0x8F7D7B1E, 0x0E1C, 0x4C98, { 0xB1, 0x2E, 0x4E, 0xCF, 0xB3, 0x35, 0x60, 0x80 } }
   gEfiFdtFixupProtocolGuid = {0xe617d64c, 0xfe08, 0x46da, {0xf4, 0xdc, 0xbb, 0xd5, 0x87, 0x0c, 0x73, 0x00}}
   gRiscVIoMmuIsInitedProtocolGuid = {0x1a6b78b0, 0xe251, 0x409e, {0x89, 0x90, 0xdf, 0x3d, 0x85, 0xbb, 0xec, 0xe5}}
@@ -78,6 +85,9 @@
   gDwPcieEcamModeConfigDoneProtocolGuid = {0xebc460e5, 0xf237, 0x43a1, {0x92, 0xad, 0x2c, 0x79, 0x27, 0xe5, 0xb8, 0x95}}
 
   gSpacemitEfuseProtocolGuid = { 0xb3e7a2d1, 0x4f05, 0x4c8e, { 0xa9, 0x1c, 0x3d, 0x7f, 0x82, 0x56, 0xe0, 0xb4 }}
+
+  gSpacemitTypeCOrientationProtocolGuid = { 0x2d9f21a4, 0x6b3c, 0x4e58, { 0x9a, 0x1d, 0x7c, 0x4b, 0x2e, 0x88, 0x30, 0x11 } }
+  gSpacemitUsbRetimerProtocolGuid = { 0x17CE8D1E, 0x3C17, 0x4A30, { 0x9D, 0xB2, 0x46, 0x34, 0x13, 0xBF, 0xF1, 0xFC } }
 
 [PcdsFeatureFlag]     # TokenNumber style is 0x0XXXXXXX, e.g. 0x00000001, 0x00000002, ...
   gSpacemitTokenSpaceGuid.PcdRamDiskSupported|FALSE|BOOLEAN|0x00000001
@@ -110,6 +120,7 @@
 
   gSpacemitTokenSpaceGuid.PcdDefaultSerialNumber|"0123456789ABCDEF"|VOID*|0x10000010
   gSpacemitTokenSpaceGuid.PcdDefaultPartNumber|"0123456789"|VOID*|0x10000011
+  gSpacemitTokenSpaceGuid.PcdDefaultProductName|"SpacemiT"|VOID*|0x10000012
 
   gSpacemitTokenSpaceGuid.PcdFdBaseAddress|0|UINT64|0x10000020
   gSpacemitTokenSpaceGuid.PcdFvBaseAddress|0|UINT64|0x10000021
@@ -309,6 +320,14 @@
 [PcdsPatchableInModule]   # TokenNumber style is 0x2XXXXXXX, e.g. 0x20000001, 0x20000002, ...
 
 [PcdsDynamic]     # TokenNumber style is 0x3XXXXXXX, e.g. 0x30000001, 0x30000002, ...
+  ## Disabled unless a board declares an EC-backed I2C bus and device.
+  gSpacemitTokenSpaceGuid.PcdEcI2cBusNumber|0xFF|UINT8|0x30001600
+  gSpacemitTokenSpaceGuid.PcdEcI2cBusFrequency|400000|UINT32|0x30001601
+  gSpacemitTokenSpaceGuid.PcdEcI2cDeviceGuid|{0x00}|VOID*|0x30001602
+  gSpacemitTokenSpaceGuid.PcdEcI2cSlaveAddresses|{0x00}|VOID*|0x30001603
+  ## Bit N selects USB controller N whose SuperSpeed path requires a ready retimer.
+  ## Zero disables preparation; Pico uses BIT0 | BIT3 (PortA and PortD).
+  gSpacemitTokenSpaceGuid.PcdUsbRetimerControllerMask|0|UINT8|0x30001604
   #
   # SMBIOS Type 0
   #
@@ -427,12 +446,28 @@
   # @Prompt Base address of reserved memory range for EMU ENV variables.
   gSpacemitTokenSpaceGuid.PcdEmuEnvReserved|0|UINT64|0x3000001E
 
+  ## Indicates whether to tell OS in ACPI to preserve PCI resource assignments made by firmware at boot time.
+  #   TRUE  - OS should preserve PCI Boot Configurations.
+  #   FALSE - OS need not preserve PCI Boot Configurations.
+  # @Prompt Preserve PCI Boot Configurations.
+  gSpacemitTokenSpaceGuid.PcdAcpiPciPreserveBootConfig|FALSE|BOOLEAN|0x3000001F
+
   # SDCARD/SDIO/EMMC configuration
   gSpacemitTokenSpaceGuid.PcdSdCardIsEnabled|FALSE|BOOLEAN|0x30001000
   gSpacemitTokenSpaceGuid.PcdSdCardDetectGpioPin|0|UINT32|0x30001001
   gSpacemitTokenSpaceGuid.PcdSdCardDetectActive|TRUE|BOOLEAN|0x30001002
 
   gSpacemitTokenSpaceGuid.PcdSdioIsEnabled|FALSE|BOOLEAN|0x30001100
+  # GPIO (bank * 32 + pin) enabling the SDIO VMMC rail.  Set to MAX_UINT32
+  # (0xFFFFFFFF, the same sentinel as SDIO_GPIO_NOT_IMPLEMENTED in SdhciDxe.h)
+  # when the board has no such GPIO.  The rail is not always-on, so the module
+  # has no power until this is driven active.
+  gSpacemitTokenSpaceGuid.PcdSdioVmmcGpioPin|0xFFFFFFFF|UINT32|0x30001101
+  gSpacemitTokenSpaceGuid.PcdSdioVmmcGpioActiveHigh|TRUE|BOOLEAN|0x30001102
+  # GPIO (bank * 32 + pin) driving the SDIO module REG_ON / reset line.  Set
+  # to MAX_UINT32 (SDIO_GPIO_NOT_IMPLEMENTED) to leave the line undriven.
+  gSpacemitTokenSpaceGuid.PcdSdioResetGpioPin|0xFFFFFFFF|UINT32|0x30001103
+  gSpacemitTokenSpaceGuid.PcdSdioResetGpioActiveHigh|FALSE|BOOLEAN|0x30001104
 
   gSpacemitTokenSpaceGuid.PcdEmmcIsEnabled|FALSE|BOOLEAN|0x30001200
 
@@ -444,5 +479,17 @@
       MdePkg/MdePkg.dec
       Silicon/Spacemit/SpacemitPkg.dec
   }
+
+  # FUSB301 Type-C configuration
+  gSpacemitTokenSpaceGuid.PcdFusb301IsEnabled|FALSE|BOOLEAN|0x30001400
+  gSpacemitTokenSpaceGuid.PcdFusb301I2cAddress|0x25|UINT8|0x30001401
+
+  # I2C per-SKU controller enable mask (by array index in PcdI2cControllerConfigs)
+  # 0xFFFFFFFF = enable all (default); bit N = enable Data[N]
+  gSpacemitTokenSpaceGuid.PcdI2cConfigEnableMask|0xFFFFFFFF|UINT32|0x30001500
+
+  # I2C per-SKU slave enable mask for Data[0] through Data[31] in PcdI2cSlaveConfig.
+  # 0xFFFFFFFF enables the first 32 entries by default; entries beyond Data[31] are disabled.
+  gSpacemitTokenSpaceGuid.PcdI2cSlaveEnableMask|0xFFFFFFFF|UINT32|0x30001501
 
 [PcdsDynamicEx]   # TokenNumber style is 0x4XXXXXXX, e.g. 0x40000001, 0x40000002, ...

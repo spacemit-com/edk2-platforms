@@ -1,0 +1,31 @@
+## @file
+#  Provides AML tree manipulation helpers based on AmlLib.
+#
+#  Copyright (c) 2025, SpacemiT Co., Ltd. All rights reserved.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+
+[Defines]
+  INF_VERSION                     = 0x0001001b
+  BASE_NAME                       = AmlHelperLib
+  FILE_GUID                       = 7C4B9A52-1E4F-4A3D-9B6E-2F5D8C1A7B03
+  MODULE_TYPE                     = BASE
+  VERSION_STRING                  = 1.0
+  LIBRARY_CLASS                   = AmlHelperLib
+
+[Sources]
+  AmlHelperLib.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  DynamicTablesPkg/DynamicTablesPkg.dec
+  Silicon/Spacemit/SpacemitPkg.dec
+
+[LibraryClasses]
+  AmlLib
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+  MemoryAllocationLib

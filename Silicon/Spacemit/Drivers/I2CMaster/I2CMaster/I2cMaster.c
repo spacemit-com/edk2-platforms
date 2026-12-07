@@ -62,6 +62,78 @@ EFI_I2C_BUS_CONFIGURATION_MANAGEMENT_PROTOCOL  mI2cBusConfigProtocol = {
 
 STATIC
 EFI_STATUS
+I2cApplyClockState (
+  IN OUT I2C_MASTER_CONTEXT  *Context
+  )
+{
+  CHAR8       ClockName[sizeof ("I2C255")];
+  EFI_STATUS  Status;
+  UINT64      ClockRate;
+
+  if (Context == NULL) {
+    return EFI_INVALID_PARAMETER;
+  }
+
+  if (Context->ClockStateApplied) {
+    return EFI_SUCCESS;
+  }
+
+  if (Context->ClockCtrlProtocol == NULL) {
+    Status = gBS->LocateProtocol (
+                    &gSpacemitSiliconClockCtrlProtocolGuid,
+                    NULL,
+                    (VOID **)&Context->ClockCtrlProtocol
+                    );
+    if (EFI_ERROR (Status)) {
+      Context->ClockCtrlProtocol = NULL;
+      return Status;
+    }
+  }
+
+  AsciiSPrint (
+    ClockName,
+    sizeof (ClockName),
+    "I2C%u",
+    Context->ControllerId
+    );
+
+  Status = Context->ClockCtrlProtocol->SetClockState (
+                                         Context->ClockCtrlProtocol,
+                                         ClockName,
+                                         ENABLE_CLOCK
+                                         );
+  if (EFI_ERROR (Status)) {
+    DEBUG (
+      (DEBUG_WARN, "I2C[%u]: failed to enable controller clock - %r\n",
+       Context->ControllerId, Status)
+      );
+    return Status;
+  }
+
+  Status = Context->ClockCtrlProtocol->GetClockRate (
+                                         Context->ClockCtrlProtocol,
+                                         ClockName,
+                                         &ClockRate
+                                         );
+  if (EFI_ERROR (Status)) {
+    DEBUG (
+      (DEBUG_WARN, "I2C[%u]: failed to get functional clock rate - %r\n",
+       Context->ControllerId, Status)
+      );
+    return Status;
+  }
+
+  if ((ClockRate == 0) || (ClockRate > MAX_UINT32)) {
+    return EFI_UNSUPPORTED;
+  }
+
+  Context->FunctionalClockRate = (UINT32)ClockRate;
+  Context->ClockStateApplied   = TRUE;
+  return EFI_SUCCESS;
+}
+
+STATIC
+EFI_STATUS
 I2cLocatePinCtrlProtocol (
   IN OUT I2C_MASTER_CONTEXT  *Context
   )
@@ -204,7 +276,7 @@ I2cTransfer (
     MmioWrite32 (Context->BaseAddress + ICR_OFFSET, IcrValue);
 
     // Send STOP condition to release the bus
-    IcrValue |= ICR_STOP;
+    IcrValue |= ICR_STOP | ICR_TB;
     MmioWrite32 (Context->BaseAddress + ICR_OFFSET, IcrValue);
 
     // Wait for bus to be released
@@ -498,22 +570,9 @@ I2cMasterStartRequest (
         Msg.Direction = I2C_WRITE;
         Msg.Data      = Operation->Buffer[i];
 
-        // Send device address for first byte of first operation
-        if ((Count == 0) && (i == 0)) {
-          Msg.Condition = I2C_COND_START;
-          Msg.Data      = (SlaveAddress << 1); // Write address
-          Msg.AckNack   = I2C_ACKNAK_WAITACK;
-          Status        = I2cTransfer (Context, &Msg);
-          if (EFI_ERROR (Status)) {
-            goto Exit;
-          }
-
-          // Send internal address
-          Msg.Condition = I2C_COND_NORMAL;
-          Msg.Data      = Operation->Buffer[i];
-        }
+        // The START and slave address were sent before entering this loop.
         // Add STOP for last byte
-        else if ((i == Operation->LengthInBytes - 1) && (Count == RequestPacket->OperationCount - 1)) {
+        if ((i == Operation->LengthInBytes - 1) && (Count == RequestPacket->OperationCount - 1)) {
           Msg.Condition = I2C_COND_STOP;
         } else {
           Msg.Condition = I2C_COND_NORMAL;
@@ -560,9 +619,7 @@ I2cMmioRemap (
 /**
   Initialize a single I2C controller.
 
-  @param[in] BaseAddress    I2C controller base address
-  @param[in] ClockRate      I2C bus clock frequency
-  @param[in] ControllerHandle Controller handle
+  @param[in] I2cContext    I2C controller context.
 
   @retval EFI_SUCCESS      Controller initialization successful
   @retval Others           Initialization failed
@@ -570,29 +627,17 @@ I2cMmioRemap (
 STATIC
 EFI_STATUS
 SpacemitI2cInitController (
-  IN UINTN       BaseAddress,
-  IN UINT32      ClockRate,
-  IN EFI_HANDLE  ControllerHandle
+  IN I2C_MASTER_CONTEXT  *I2cContext
   )
 {
-  I2C_MASTER_CONTEXT  *I2cContext;
-  EFI_STATUS          Status;
+  EFI_STATUS  Status;
+  UINTN       BusSpeed;
 
-  DEBUG ((DEBUG_INFO, "I2C: Initializing controller at 0x%x\n", BaseAddress));
-
-  // Allocate controller context
-  I2cContext = AllocateZeroPool (sizeof (I2C_MASTER_CONTEXT));
   if (I2cContext == NULL) {
-    DEBUG ((DEBUG_ERROR, "I2C: Failed to allocate context\n"));
-    return EFI_OUT_OF_RESOURCES;
+    return EFI_INVALID_PARAMETER;
   }
 
-  // Initialize context
-  I2cContext->Signature            = I2C_MASTER_SIGNATURE;
-  I2cContext->BaseAddress          = BaseAddress;
-  I2cContext->ClockRate            = ClockRate;
-  I2cContext->ControllerHandle     = ControllerHandle;
-  I2cContext->CurrentConfiguration = 0; // Default to standard mode
+  DEBUG ((DEBUG_INFO, "I2C: Initializing controller at 0x%x\n", I2cContext->BaseAddress));
 
   // Map I2C controller MMIO regions
   I2cMmioRemap (I2cContext);
@@ -601,34 +646,24 @@ SpacemitI2cInitController (
   Status = I2cMasterReset (&I2cContext->I2cMaster);
   if (EFI_ERROR (Status)) {
     DEBUG ((DEBUG_ERROR, "I2C: Failed to reset controller - %r\n", Status));
-    goto ErrorExit;
+    return Status;
   }
 
   // Set bus frequency
-  UINTN  BusSpeed = (UINTN)I2cContext->ClockRate;
+  BusSpeed = (UINTN)I2cContext->ClockRate;
   Status = I2cMasterSetBusFrequency (&I2cContext->I2cMaster, &BusSpeed);
   if (EFI_ERROR (Status)) {
     DEBUG ((DEBUG_ERROR, "I2C: Failed to set bus frequency - %r\n", Status));
-    goto ErrorExit;
+    return Status;
   }
 
   return EFI_SUCCESS;
-
-ErrorExit:
-  DEBUG ((DEBUG_ERROR, "I2C: Controller initialization failed, cleaning up\n"));
-  gBS->UninstallMultipleProtocolInterfaces (
-                                            ControllerHandle,
-                                            &gEfiI2cMasterProtocolGuid,
-                                            &I2cContext->I2cMaster,
-                                            NULL
-                                            );
-  FreePool (I2cContext);
-  return Status;
 }
 
 /**
   Allocate an I2C device structure.
 
+  @param[in] BusNumber      I2C bus number
   @param[in] SlaveAddress   I2C slave address
   @param[in,out] Device     Pointer to receive allocated device structure
 
@@ -638,6 +673,7 @@ ErrorExit:
 **/
 EFI_STATUS
 AllocateI2cDevice (
+  IN UINT8                     BusNumber,
   IN UINT8                     SlaveAddress,
   IN OUT CONST EFI_I2C_DEVICE  **Device
   )
@@ -668,7 +704,7 @@ AllocateI2cDevice (
   // Initialize device structure
   SlaveAddressArray[0]           = SlaveAddress;
   NewDevice->DeviceGuid          = &gEfiI2cDeviceGuid;// Use generic I2C device GUID
-  NewDevice->DeviceIndex         = SlaveAddress;      // Use slave address as device index
+  NewDevice->DeviceIndex         = ((UINT32)BusNumber << 8) | SlaveAddress;
   NewDevice->HardwareRevision    = 0;                 // Default hardware revision
   NewDevice->I2cBusConfiguration = 0;                 // Default bus configuration
   NewDevice->SlaveAddressCount   = 1;                 // Single slave address
@@ -700,7 +736,8 @@ I2cEnumerate (
   UINTN               NextIndex;
   UINT8               NextBus;
   UINT8               NextDeviceAddress;
-  UINTN               DevCount = 1; // Default to 1 device for testing
+  UINTN               DevCount;
+  UINT32              SlaveEnableMask;
 
   // Parameter check
   if ((This == NULL) || (Device == NULL)) {
@@ -715,12 +752,17 @@ I2cEnumerate (
 
   // Get slave configurations from PCD
   I2C_SLAVE_CONFIG_ARRAY  *SlaveConfigs;
-  SlaveConfigs = (I2C_SLAVE_CONFIG_ARRAY *)PcdGetPtr (PcdI2cSlaveConfig);
-  DevCount     = SlaveConfigs->Num;
+  SlaveConfigs    = (I2C_SLAVE_CONFIG_ARRAY *)PcdGetPtr (PcdI2cSlaveConfig);
+  DevCount        = SlaveConfigs->Num;
+  SlaveEnableMask = PcdGet32 (PcdI2cSlaveEnableMask);
 
   if (*Device == NULL) {
     // First enumeration - find first device
     for (Index = 0; Index < DevCount; Index++) {
+      if ((Index >= 32) || ((SlaveEnableMask & (1U << (UINT32)Index)) == 0)) {
+        continue;
+      }
+
       NextBus           = SlaveConfigs->Data[Index].BusNumber;
       NextDeviceAddress = SlaveConfigs->Data[Index].SlaveAddress;
 
@@ -730,11 +772,15 @@ I2cEnumerate (
       }
 
       // Found first device on current bus
-      return AllocateI2cDevice (NextDeviceAddress, Device);
+      return AllocateI2cDevice (NextBus, NextDeviceAddress, Device);
     }
   } else {
     // Continue enumeration - find next device
     for (Index = 0; Index < DevCount; Index++) {
+      if ((Index >= 32) || ((SlaveEnableMask & (1U << (UINT32)Index)) == 0)) {
+        continue;
+      }
+
       NextBus           = SlaveConfigs->Data[Index].BusNumber;
       NextDeviceAddress = SlaveConfigs->Data[Index].SlaveAddress;
 
@@ -743,16 +789,20 @@ I2cEnumerate (
       }
 
       // Found current device
-      if (NextDeviceAddress == (*Device)->DeviceIndex) {
+      if ((((UINT32)NextBus << 8) | NextDeviceAddress) == (*Device)->DeviceIndex) {
         // Find next device
         for (NextIndex = Index + 1; NextIndex < DevCount; NextIndex++) {
+          if ((NextIndex >= 32) || ((SlaveEnableMask & (1U << (UINT32)NextIndex)) == 0)) {
+            continue;
+          }
+
           NextBus = SlaveConfigs->Data[NextIndex].BusNumber;
           if (NextBus != I2cContext->ControllerId) {
             continue;
           }
 
           NextDeviceAddress = SlaveConfigs->Data[NextIndex].SlaveAddress;
-          return AllocateI2cDevice (NextDeviceAddress, Device);
+          return AllocateI2cDevice (NextBus, NextDeviceAddress, Device);
         }
 
         break;
@@ -929,12 +979,49 @@ I2cSetSpeed (
   IN UINTN               SpeedHz
   )
 {
+  UINT64  Divider;
+  UINT32  ClockLevel;
+  UINT32  ClockMask;
+  UINT32  ClockShift;
+  UINT32  Lcr;
   UINT32  Value;
+
+  if ((Context == NULL) || (SpeedHz == 0)) {
+    return EFI_INVALID_PARAMETER;
+  }
+
+  ClockLevel = 0;
+  ClockMask  = 0;
+  ClockShift = 0;
+
+  if (Context->FunctionalClockRate != 0) {
+    Divider = ((UINT64)Context->FunctionalClockRate + SpeedHz - 1) / SpeedHz;
+
+    if (SpeedHz > 100000) {
+      ClockLevel = (Divider <= 10) ? 0 : (UINT32)((Divider - 10 + 1) / 2);
+      ClockMask  = ILCR_FAST_LEVEL_MASK;
+      ClockShift = ILCR_FAST_LEVEL_SHIFT;
+    } else {
+      ClockLevel = (Divider <= 8) ? 0 : (UINT32)((Divider - 8 + 1) / 2);
+      ClockMask  = ILCR_STANDARD_LEVEL_MASK;
+    }
+
+    if (ClockLevel > ILCR_STANDARD_LEVEL_MASK) {
+      return EFI_UNSUPPORTED;
+    }
+  }
 
   // Disable I2C unit
   Value = MmioRead32 (Context->BaseAddress + ICR_OFFSET);
   MmioWrite32 (Context->BaseAddress + ICR_OFFSET, Value & ~ICR_IUE);
   MicroSecondDelay (100);
+
+  if (Context->FunctionalClockRate != 0) {
+    Lcr  = MmioRead32 (Context->BaseAddress + ILCR_OFFSET);
+    Lcr &= ~ClockMask;
+    Lcr |= ClockLevel << ClockShift;
+    MmioWrite32 (Context->BaseAddress + ILCR_OFFSET, Lcr);
+  }
 
   // Set mode based on speed
   if (SpeedHz > 100000) {
@@ -966,16 +1053,23 @@ I2cMasterEntryPoint (
   STATIC INTN         Bus = 0;
   I2C_MASTER_CONTEXT  *I2cContext;
   SP_I2C_DEVICE_PATH  *DevicePath;
-  EFI_HANDLE          LastHandle = NULL;
 
   DEBUG ((DEBUG_INFO, "I2C: Driver starting\n"));
 
   // Get controller configurations from PCD
   I2C_CONTROLLER_CONFIG_ARRAY  *ControllerConfigs;
+  UINT32                       EnableMask;
+
   ControllerConfigs = (I2C_CONTROLLER_CONFIG_ARRAY *)PcdGetPtr (PcdI2cControllerConfigs);
   NumControllers    = ControllerConfigs->Num;
+  EnableMask        = PcdGet32 (PcdI2cConfigEnableMask);
 
-  DEBUG ((DEBUG_INFO, "I2C: Found %d controllers in PCD\n", NumControllers));
+  DEBUG ((
+    DEBUG_INFO,
+    "I2C: Found %d controllers in PCD, EnableMask=0x%x\n",
+    NumControllers,
+    EnableMask
+    ));
 
   for (Index = 0; Index < NumControllers; Index++) {
     UINT8       ControllerId = ControllerConfigs->Data[Index].ControllerId;
@@ -985,6 +1079,18 @@ I2cMasterEntryPoint (
     EFI_HANDLE  NewHandle    = NULL;
 
     if (!Enabled) {
+      continue;
+    }
+
+    if ((EnableMask != 0xFFFFFFFF) &&
+        (Index < 32) &&
+        !(EnableMask & (1U << Index))) {
+      DEBUG ((
+        DEBUG_INFO,
+        "I2C: Controller[%d] (ID=%d) skipped by EnableMask\n",
+        Index,
+        ControllerId
+        ));
       continue;
     }
 
@@ -1016,6 +1122,14 @@ I2cMasterEntryPoint (
     I2cContext->ClockRate            = ClockRate;
     I2cContext->ControllerId         = ControllerId;
     I2cContext->CurrentConfiguration = 0; // Default to standard mode
+
+    Status = I2cApplyClockState (I2cContext);
+    if (EFI_ERROR (Status)) {
+      DEBUG (
+        (DEBUG_WARN, "I2C[%u]: firmware clock configuration unavailable - %r\n",
+         ControllerId, Status)
+        );
+    }
 
     // Initialize I2C Master protocol
     I2cContext->I2cMaster.Reset           = I2cMasterReset;
@@ -1052,10 +1166,11 @@ I2cMasterEntryPoint (
 
     // Save handle
     I2cContext->ControllerHandle = NewHandle;
-    LastHandle                   = NewHandle;
+
+    I2cApplyPinState (I2cContext);
 
     // Initialize I2C controller
-    Status = SpacemitI2cInitController (BaseAddress, ClockRate, NewHandle);
+    Status = SpacemitI2cInitController (I2cContext);
     if (EFI_ERROR (Status)) {
       DEBUG ((DEBUG_ERROR, "I2C: Failed to init controller %d - %r\n", ControllerId, Status));
       gBS->UninstallMultipleProtocolInterfaces (
@@ -1074,8 +1189,6 @@ I2cMasterEntryPoint (
       FreePool (I2cContext);
       continue;
     }
-
-    I2cApplyPinState (I2cContext);
 
     DEBUG ((DEBUG_INFO, "I2C: Successfully initialized controller %d\n", ControllerId));
     Bus++;

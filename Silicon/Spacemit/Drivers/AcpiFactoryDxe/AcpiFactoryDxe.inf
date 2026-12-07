@@ -1,0 +1,38 @@
+## @file
+#  ACPI Factory DXE Driver, to generate and install ACPI tables.
+#
+#  Copyright (c) 2025, SpacemiT Co., Ltd. All rights reserved.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+
+[Defines]
+  INF_VERSION                     = 0x0001001B
+  BASE_NAME                       = AcpiFactoryDxe
+  FILE_GUID                       = 28DA4C7E-8D97-412F-879F-D812A2345731
+  MODULE_TYPE                     = DXE_DRIVER
+  VERSION_STRING                  = 1.0
+  ENTRY_POINT                     = AcpiFactoryDxeEntryPoint
+
+[Sources]
+  AcpiFactoryDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  Silicon/Spacemit/SpacemitPkg.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  AcpiWorkerLib
+  BaseLib
+  DebugLib
+  MemoryAllocationLib
+  UefiBootServicesTableLib
+
+[Protocols]
+  gEfiAcpiTableProtocolGuid                     ## CONSUMES
+
+[Depex]
+  gEfiAcpiTableProtocolGuid

@@ -523,18 +523,27 @@ DetectI2cDevices (
     }
 
     // Scan all possible I2C addresses (7-bit addressing: 0x08-0x77)
-    Print (L"Scanning I2C bus %u (%d KHz)...\n");
+    Print (
+      L"Scanning I2C bus %u (%u KHz)...\n",
+      BusNum,
+      BusFrequency / 1000
+      );
     Print (L"     0  1  2  3  4  5  6  7  8  9  A  B  C  D  E  F\n");
 
     for (Address = 0; Address < 128; Address++) {
-      // Skip reserved addresses
-      if ((Address < 0x08) || (Address > 0x77)) {
-        continue;
-      }
-
       // Print row header
       if (Address % 16 == 0) {
         Print (L"%02x:", Address & 0xF0);
+      }
+
+      // Skip reserved addresses
+      if ((Address < 0x08) || (Address > 0x77)) {
+        Print (L"   ");
+        if ((Address + 1) % 16 == 0) {
+          Print (L"\n");
+        }
+
+        continue;
       }
 
       // Setup a zero-length write operation to probe the device

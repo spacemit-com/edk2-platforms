@@ -1,0 +1,50 @@
+## @file
+#  ACPI worker: generate RHCT and fix up CPU objects in DSDT
+#
+#  Copyright (c) 2025, SpacemiT Co., Ltd. All rights reserved.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+
+[Defines]
+  INF_VERSION                     = 0x0001001b
+  BASE_NAME                       = AcpiRhctDsdtCpuLib
+  FILE_GUID                       = 7A7D98DF-9A53-4296-ADDD-1CF43DFE06D4
+  MODULE_TYPE                     = DXE_DRIVER
+  VERSION_STRING                  = 1.0
+  LIBRARY_CLASS                   = NULL|DXE_DRIVER
+  CONSTRUCTOR                     = AcpiRhctDsdtCpuLibConstructor
+  DESTRUCTOR                      = AcpiRhctDsdtCpuLibDestructor
+
+[Sources]
+  AcpiRhctDsdtCpuLib.c
+  Fdt.c
+  Rhct.c
+  Aml.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  DynamicTablesPkg/DynamicTablesPkg.dec
+  Silicon/Spacemit/SpacemitPkg.dec
+
+[LibraryClasses]
+  AcpiWorkerLib
+  AmlLib
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+  FdtHelperLib
+  FdtLib
+  MemoryAllocationLib
+  PcdLib
+
+[Pcd]
+  gEfiMdeModulePkgTokenSpaceGuid.PcdAcpiDefaultOemId
+  gEfiMdeModulePkgTokenSpaceGuid.PcdAcpiDefaultOemTableId
+  gEfiMdeModulePkgTokenSpaceGuid.PcdAcpiDefaultOemRevision
+  gEfiMdeModulePkgTokenSpaceGuid.PcdAcpiDefaultCreatorId
+  gEfiMdeModulePkgTokenSpaceGuid.PcdAcpiDefaultCreatorRevision
+
+  gSpacemitTokenSpaceGuid.PcdAcpiWorkerTemplateObjectsCpu

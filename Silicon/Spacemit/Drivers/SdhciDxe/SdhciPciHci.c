@@ -41,32 +41,37 @@ SdhciHcRwMmio (
   IN OUT VOID                  *Data
   )
 {
-  EFI_STATUS                   Status;
+  EFI_STATUS                    Status;
+  EFI_PCI_IO_PROTOCOL_WIDTH     Width;
 
-  if ((PciIo == NULL) || (Data == NULL))  {
+  if ((PciIo == NULL) || (Data == NULL)) {
     return EFI_INVALID_PARAMETER;
   }
 
-  if ((Count != 1) && (Count != 2) && (Count != 4) && (Count != 8)) {
-    return EFI_INVALID_PARAMETER;
+  switch (Count) {
+    case 1:  Width = EfiPciIoWidthUint8;  break;
+    case 2:  Width = EfiPciIoWidthUint16; break;
+    case 4:  Width = EfiPciIoWidthUint32; break;
+    case 8:  Width = EfiPciIoWidthUint64; break;
+    default: return EFI_INVALID_PARAMETER;
   }
 
   if (Read) {
     Status = PciIo->Mem.Read (
                           PciIo,
-                          EfiPciIoWidthUint8,
+                          Width,
                           BarIndex,
-                          (UINT64) Offset,
-                          Count,
+                          (UINT64)Offset,
+                          1,
                           Data
                           );
   } else {
     Status = PciIo->Mem.Write (
                           PciIo,
-                          EfiPciIoWidthUint8,
+                          Width,
                           BarIndex,
-                          (UINT64) Offset,
-                          Count,
+                          (UINT64)Offset,
+                          1,
                           Data
                           );
   }
@@ -108,6 +113,11 @@ SdhciHcOrMmio (
   UINT64                       Data;
   UINT64                       Or;
 
+  if (OrData == NULL) {
+    return EFI_INVALID_PARAMETER;
+  }
+
+  Data   = 0;
   Status = SdhciHcRwMmio (PciIo, BarIndex, Offset, TRUE, Count, &Data);
   if (EFI_ERROR (Status)) {
     return Status;
@@ -165,6 +175,11 @@ SdhciHcAndMmio (
   UINT64                       Data;
   UINT64                       And;
 
+  if (AndData == NULL) {
+    return EFI_INVALID_PARAMETER;
+  }
+
+  Data   = 0;
   Status = SdhciHcRwMmio (PciIo, BarIndex, Offset, TRUE, Count, &Data);
   if (EFI_ERROR (Status)) {
     return Status;
@@ -228,6 +243,11 @@ SdhciHcAndOrMmio (
   UINT64                       And;
   UINT64                       Or;
 
+  if ((AndData == NULL) || (OrData == NULL)) {
+    return EFI_INVALID_PARAMETER;
+  }
+
+  Data   = 0;
   Status = SdhciHcRwMmio (PciIo, BarIndex, Offset, TRUE, Count, &Data);
   if (EFI_ERROR (Status)) {
     return Status;
@@ -377,5 +397,9 @@ SdhciHcWaitMmioSet (
     Timeout--;
   }
 
-  return EFI_TIMEOUT;
+  //
+  // One final check after the last stall.
+  //
+  Status = SdhciHcCheckMmioSet (PciIo, BarIndex, Offset, Count, MaskValue, TestValue);
+  return (Status == EFI_NOT_READY) ? EFI_TIMEOUT : Status;
 }

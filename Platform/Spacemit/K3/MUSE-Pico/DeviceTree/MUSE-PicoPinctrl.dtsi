@@ -10,6 +10,18 @@
 /* Format: <pin_id muxsel edge/st/ds/pull> */
 
 &pinctrl {
+	pinctrl_fusb301_int: fusb301_int_grp {
+		pinctrl-single,pins =<
+			K3_PADCONF(GPIO_58, MUX_MODE0, (EDGE_NONE | PULL_UP | PAD_DS4)) /* fusb301_int */
+		>;
+	};
+
+	pinctrl_bt_reset: bt_reset_grp {
+		pinctrl-single,pins =<
+			K3_PADCONF(GPIO_57, MUX_MODE0, (EDGE_NONE | PULL_UP | PAD_DS4)) /* bt_reset */
+		>;
+	};
+
 	pinctrl_uart0_0: uart0_0_grp {
 		pinctrl-single,pins = <
 			K3_PADCONF(GPIO_42, MUX_MODE2, (EDGE_NONE | PULL_UP | PAD_DS8)) /* uart0_txd */
@@ -1335,9 +1347,9 @@
 
 	pinctrl_pcie3_0: pcie3_0_grp {
 		pinctrl-single,pins =<
-			K3_PADCONF(GPIO_03, MUX_MODE4, (EDGE_NONE | PULL_DIS | PAD_DS4)) /* PCIeD_perstn */
-			K3_PADCONF(GPIO_04, MUX_MODE4, (EDGE_NONE | PULL_DIS | PAD_DS4)) /* PCIeD_waken */
-			K3_PADCONF(GPIO_05, MUX_MODE4, (EDGE_NONE | PULL_DIS | PAD_DS4)) /* PCIeD_clkreqn */
+			K3_PADCONF(GPIO_03, MUX_MODE4, (EDGE_NONE | PULL_UP | PAD_DS8)) /* PCIeD_perstn */
+			K3_PADCONF(GPIO_04, MUX_MODE4, (EDGE_NONE | PULL_UP | PAD_DS8)) /* PCIeD_waken */
+			K3_PADCONF(GPIO_05, MUX_MODE4, (EDGE_NONE | PULL_UP | PAD_DS8)) /* PCIeD_clkreqn */
 		>;
 	};
 

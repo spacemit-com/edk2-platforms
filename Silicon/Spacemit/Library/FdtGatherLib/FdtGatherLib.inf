@@ -1,0 +1,34 @@
+## @file
+#  Provides interfaces about gathering information from FDT.
+#
+#  Copyright (c) 2025, SpacemiT Co., Ltd. All rights reserved.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+
+[Defines]
+  INF_VERSION                     = 0x0001001b
+  BASE_NAME                       = FdtGatherLib
+  FILE_GUID                       = 49405835-A0CC-4B2F-9B9B-20D5B8EFCD40
+  MODULE_TYPE                     = DXE_DRIVER
+  VERSION_STRING                  = 1.0
+  LIBRARY_CLASS                   = FdtGatherLib
+
+[Sources]
+  FdtGatherLib.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  EmbeddedPkg/EmbeddedPkg.dec
+  Silicon/Spacemit/SpacemitPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  DebugLib
+  FdtLib
+  HobLib
+  MemoryAllocationLib
+
+[Guids]
+  gFdtHobGuid                         ## CONSUMES

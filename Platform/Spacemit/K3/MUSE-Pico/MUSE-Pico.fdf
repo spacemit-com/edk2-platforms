@@ -20,8 +20,9 @@
 #                                      | dtb                       |
 #                                      +---------------------------+ [FD.MUSE-Pico]
 #
-# The NVRAM area is a separate FD and is NOT part of the FIT image, so a
-# firmware update - which only rewrites FD.MUSE-Pico - leaves it untouched.
+# The NVRAM area is a separate FD and is NOT part of the FIT image, so flashing
+# the FIT image - which only rewrites FD.MUSE-Pico - leaves it untouched. A
+# capsule update carries its own copy of FD.MUSE-PicoVar, see MUSE-PicoCapsule.fdf.
 #
 #                           VARS_OFFSET +---------------------------+
 #                                       | NV_VARIABLE_STORE         | VARS_LIVE_SIZE
@@ -49,9 +50,9 @@ DEFINE FVMAIN_OFFSET     = 0x00000000
 DEFINE FVMAIN_SIZE       = 0x00300000
 
 #
-# The NVRAM area is built as a standalone FD so that a firmware update never
-# rewrites it. VARS_BASE_ADDRESS is pinned to an absolute NOR flash offset and
-# must NOT be derived from FVMAIN_SIZE: growing the firmware would overlay
+# The NVRAM area is built as a standalone FD so that flashing the firmware
+# never rewrites it. VARS_BASE_ADDRESS is pinned to an absolute NOR flash offset
+# and must NOT be derived from FVMAIN_SIZE: growing the firmware would overlay
 # the NVRAM area and wipe the variables already stored on the board.
 #
 DEFINE VARS_BASE_ADDRESS       = 0x00700000
@@ -81,7 +82,8 @@ SET gEfiMdeModulePkgTokenSpaceGuid.PcdFlashNvStorageFtwSpareSize     = $(VARS_FT
 
 ################################################################################
 #
-# Firmware code FD. This is the only image rewritten by a capsule update.
+# Firmware code FD. Flashing it rewrites the firmware only; a capsule update
+# rewrites this FD and, separately, FD.MUSE-PicoVar.
 #
 [FD.MUSE-Pico]
 BaseAddress   = $(FW_BASE_ADDRESS)
@@ -97,7 +99,7 @@ FV = FVMAIN_COMPACT
 
 ################################################################################
 #
-# Standalone NVRAM FD. It is kept out of the firmware FD so that updating the
+# Standalone NVRAM FD. It is kept out of the firmware FD so that flashing the
 # firmware never rewrites the variables stored on the board.
 #
 [FD.MUSE-PicoVar]
@@ -196,25 +198,46 @@ READ_LOCK_STATUS   = TRUE
 INF Silicon/Spacemit/K3/Drivers/SkuSelectDxe/SkuSelectDxe.inf
 # DTB compatible fixup (COM260)
 INF Silicon/Spacemit/K3/Drivers/CompatibleFixupDxe/CompatibleFixupDxe.inf
+# Boot Option manage
+INF Silicon/Spacemit/Drivers/PlatformBootManagerDxe/PlatformBootManagerDxe.inf
 
 #
 # ACPI support
 #
 !if $(ACPI_ENABLE) == TRUE
-#
-# ACPI
-#
 INF  MdeModulePkg/Universal/Acpi/AcpiTableDxe/AcpiTableDxe.inf
-INF  MdeModulePkg/Universal/Acpi/AcpiPlatformDxe/AcpiPlatformDxe.inf
-INF  RuleOverride = ACPITABLE Platform/Spacemit/K3/AcpiTables/K3AcpiTables.inf
-
-!else
+INF  Silicon/Spacemit/Drivers/AcpiFactoryDxe/AcpiFactoryDxe.inf
+INF  RuleOverride = ACPITABLE Platform/Spacemit/K3/AcpiTables/Common/K3AcpiTablesCommon.inf
+INF  RuleOverride = ACPITABLE Platform/Spacemit/K3/AcpiTables/PicoItx/K3AcpiTablesPicoItx.inf
+INF  RuleOverride = ACPITABLE Platform/Spacemit/K3/AcpiTables/COM260/K3AcpiTablesCOM260.inf
+INF  RuleOverride = ACPITABLE Platform/Spacemit/K3/AcpiTables/FML13V05/K3AcpiTablesFML13V05.inf
+INF  RuleOverride = ACPITABLE Platform/Spacemit/K3/AcpiTables/EVB/K3AcpiTablesEVB.inf
+INF  RuleOverride = ACPITABLE Platform/Spacemit/K3/AcpiTables/AIBOOK/K3AcpiTablesAIBOOK.inf
+!endif
 INF  Silicon/RISC-V/ProcessorPkg/Universal/FdtDxe/FdtDxe.inf
-!endif # ACPI_ENABLE
+INF  Silicon/Spacemit/K3/Drivers/PlatformConfigDxe/PlatformConfigDxe.inf
+INF  Silicon/Spacemit/K3/Drivers/AcpiConfigDxe/AcpiConfigDxe.inf
 
 # system hardware module
 INF Silicon/Spacemit/K3/Drivers/ClockDxe/ClockDxe.inf
+INF Silicon/Spacemit/K3/Drivers/GpuInitDxe/GpuInitDxe.inf
+INF Silicon/Spacemit/K3/Drivers/VpuInitDxe/VpuInitDxe.inf
 INF Silicon/Spacemit/K3/Drivers/PinCtrlDxe/PinCtrlDxe.inf
+INF Silicon/Spacemit/K3/Drivers/I2sDxe/I2sDxe.inf
+!if $(ESPI_EC_ENABLE) == TRUE
+INF Silicon/Spacemit/K3/Drivers/EspiDxe/EspiDxe.inf
+INF Silicon/Spacemit/K3/Drivers/EcHostDxe/EcHostDxe.inf
+INF Silicon/Spacemit/K3/Drivers/EcI2cDxe/EcI2cDxe.inf
+INF Silicon/Spacemit/Drivers/Rt7451Dxe/Rt7451Dxe.inf
+!if $(EC_FMP_ENABLE) == TRUE
+INF FILE_GUID = $(EC_FMP_FILE_GUID) FmpDevicePkg/FmpDxe/FmpDxe.inf
+!endif
+!if $(ACPI_ENABLE) == TRUE
+INF Silicon/Spacemit/K3/Drivers/EcAcpiDxe/EcAcpiDxe.inf
+!endif
+INF Silicon/Spacemit/Drivers/EspiSioDxe/EspiSioDxe.inf
+INF MdeModulePkg/Bus/Isa/Ps2KeyboardDxe/Ps2KeyboardDxe.inf
+!endif
 
 # FDT fixup protocol
 INF Silicon/Spacemit/Drivers/FdtFixupDxe/FdtFixupDxe.inf
@@ -235,12 +258,23 @@ INF Silicon/Spacemit/Drivers/I2CMaster/Tlv_Eeprom/TlvEeprom.inf
 
 INF Silicon/Spacemit/K3/Drivers/Ctf2301Dxe/Ctf2301Dxe.inf
 
+# Type-C port controller (I2C slave)
+INF Silicon/Spacemit/Drivers/Fusb301Dxe/Fusb301Dxe.inf
+
 # platform info
 INF Silicon/Spacemit/K3/Drivers/PlatformInfoDxe/PlatformInfoDxe.inf
-INF Silicon/Spacemit/K3/Drivers/Smbios/SmbiosTlvOverrideDxe/SmbiosTlvOverrideDxe.inf
 
 # eFuse read protocol
 INF Silicon/Spacemit/K3/Drivers/EfuseDxe/EfuseDxe.inf
+
+#
+# SMBIOS Support
+#
+INF Silicon/Spacemit/K3/Drivers/Smbios/SmbiosTlvOverrideDxe/SmbiosTlvOverrideDxe.inf
+INF Silicon/Spacemit/K3/Drivers/Smbios/ProcessorSubClassDxe/ProcessorSubClassDxe.inf
+INF Silicon/Spacemit/K3/Drivers/Smbios/MemorySubClassDxe/MemorySubClassDxe.inf
+INF Silicon/Spacemit/K3/Drivers/Smbios/SystemSlotsDxe/SystemSlotsDxe.inf
+INF Silicon/Spacemit/K3/Drivers/Smbios/PortConnectorInformationDxe/PortConnectorInformationDxe.inf
 
 # GPIO support
 #
@@ -311,6 +345,7 @@ INF MdeModulePkg/Bus/Scsi/ScsiDiskDxe/ScsiDiskDxe.inf
 #
 !if $(CAPSULE_ENABLE)
   INF SignedCapsulePkg/Universal/SystemFirmwareUpdate/SystemFirmwareReportDxe.inf
+  INF MdeModulePkg/Universal/EsrtFmpDxe/EsrtFmpDxe.inf
   INF MdeModulePkg/Universal/EsrtDxe/EsrtDxe.inf
 !endif
 

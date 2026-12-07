@@ -239,30 +239,6 @@ EqosInvalBufferGeneric (
 }
 
 STATIC
-VOID
-EqosFlushBufferGeneric (
-  IN EQOS_DEVICE  *Eqos,
-  IN VOID         *Buf,
-  IN UINTN        Size
-  )
-{
-  EFI_STATUS  Status;
-
-  ASSERT (Eqos != NULL);
-  ASSERT (Eqos->Cpu != NULL);
-  ASSERT (Buf != NULL);
-  ASSERT (Size > 0);
-
-  Status = Eqos->Cpu->FlushDataCache (
-                        Eqos->Cpu,
-                        (EFI_PHYSICAL_ADDRESS)(UINTN)Buf,
-                        (UINT64)Size,
-                        EfiCpuFlushTypeWriteBackInvalidate
-                        );
-  ASSERT_EFI_ERROR (Status);
-}
-
-STATIC
 EFI_STATUS
 EFIAPI
 WaitForBitLe32 (
@@ -948,6 +924,9 @@ EqosReclaimTxBuffer (
       EqosInvalDescGeneric (Eqos, Desc);
 
       if ((Desc->Tdes3 & EQOS_TDES3_TX_OWN) == 0) {
+        DmaUnmap (Eqos->TxMapping[Eqos->TxReclaimIdx]);
+        Eqos->TxMapping[Eqos->TxReclaimIdx] = NULL;
+
         *TxBuf = Eqos->TxRecycleBuf[Eqos->TxReclaimIdx];
 
         //
@@ -1006,6 +985,7 @@ EqosStart (
   Eqos->TxReclaimIdx = 0;
   Eqos->TxPendingCount = 0;
   ZeroMem (Eqos->TxRecycleBuf, sizeof (Eqos->TxRecycleBuf));
+  ZeroMem (Eqos->TxMapping, sizeof (Eqos->TxMapping));
 
   Status = Eqos->Config->PlatOps->DeassertReset (Eqos);
   if (EFI_ERROR (Status)) {
@@ -1393,6 +1373,15 @@ EqosStop (
   // Stop hardware resets
   Eqos->Config->PlatOps->AssertReset (Eqos);
 
+  for (i = 0; i < EQOS_DESCRIPTORS_TX; i++) {
+    if (Eqos->TxRecycleBuf[i] != NULL) {
+      DmaUnmap (Eqos->TxMapping[i]);
+      Eqos->TxMapping[i] = NULL;
+      Eqos->TxRecycleBuf[i] = NULL;
+    }
+  }
+
+  Eqos->TxPendingCount = 0;
   Eqos->Started     = FALSE;
   Eqos->RegAccessOk = FALSE;
 
@@ -1407,12 +1396,14 @@ EqosSend (
   IN UINT32       Length
   )
 {
-  UINTN      Base;
-  EQOS_DESC  *TxDesc;
-  EQOS_DESC  *NextDesc;
-  UINTN      Addr;
-  VOID       *TxBuf;
-  UINT32     DescIdx;
+  EFI_STATUS        Status;
+  UINTN             Base;
+  EQOS_DESC         *TxDesc;
+  EQOS_DESC         *NextDesc;
+  PHYSICAL_ADDRESS  Addr;
+  VOID              *Mapping;
+  UINTN             MapLength;
+  UINT32            DescIdx;
 
   //
   // Preconditions:
@@ -1421,7 +1412,6 @@ EqosSend (
   // catch programming errors early during development/debug builds.
   //
   ASSERT (Eqos != NULL);
-  ASSERT (Eqos->TxBuffer != NULL);
   ASSERT (Buffer != NULL);
   ASSERT (Length <= EQOS_MAX_PACKET_SIZE);
 
@@ -1439,12 +1429,7 @@ EqosSend (
     return EFI_NOT_READY;
   }
 
-  Base  = (UINTN)Eqos->Base;
-  TxBuf = (VOID *)((UINTN)Eqos->TxBuffer + (Eqos->TxDescIdx * EQOS_MAX_PACKET_SIZE));
-  CopyMem (TxBuf, Buffer, Length);
-
-  EqosFlushBufferGeneric (Eqos, TxBuf, Length);
-
+  Base = (UINTN)Eqos->Base;
   TxDesc = EqosGetDesc (Eqos, Eqos->TxDescIdx, FALSE);
   EqosInvalDescGeneric (Eqos, TxDesc);
 
@@ -1452,11 +1437,28 @@ EqosSend (
     return EFI_NOT_READY;
   }
 
+  MapLength = Length;
+  Mapping = NULL;
+  Status = DmaMap (
+             MapOperationBusMasterRead,
+             Buffer,
+             &MapLength,
+             &Addr,
+             &Mapping
+             );
+  if (EFI_ERROR (Status)) {
+    // SNP.Transmit() reports a busy engine or an unusable DMA buffer.
+    return (Status == EFI_OUT_OF_RESOURCES) ? EFI_NOT_READY : EFI_DEVICE_ERROR;
+  }
+
+  if (MapLength != Length) {
+    DmaUnmap (Mapping);
+    return EFI_DEVICE_ERROR;
+  }
+
   DescIdx = Eqos->TxDescIdx;
   Eqos->TxDescIdx++;
   Eqos->TxDescIdx %= EQOS_DESCRIPTORS_TX;
-
-  Addr = (UINTN)TxBuf;
 
   TxDesc->Tdes0 = (UINT32)(Addr & 0xFFFFFFFFU);
   TxDesc->Tdes1 = (UINT32)(Addr >> 32);
@@ -1475,6 +1477,7 @@ EqosSend (
   // Remember the caller's Buffer pointer for this descriptor so that
   // GetStatus() can hand it back once the hardware clears the OWN bit.
   //
+  Eqos->TxMapping[DescIdx] = Mapping;
   Eqos->TxRecycleBuf[DescIdx] = Buffer;
   Eqos->TxPendingCount++;
 
@@ -1633,7 +1636,6 @@ EqosAllocateDescAndBuffer (
 {
   EFI_STATUS  Status;
   VOID        *Descs;
-  VOID        *TxBuf;
   VOID        *RxBuf;
 
   ASSERT (Eqos != NULL);
@@ -1646,20 +1648,11 @@ EqosAllocateDescAndBuffer (
 
   Eqos->Descs = Descs;
 
-  TxBuf = AllocatePages (EFI_SIZE_TO_PAGES (EQOS_TX_BUFFER_SIZE));
-  if (TxBuf == NULL) {
-    DEBUG ((DEBUG_ERROR, "%a: AllocatePages(TxBuf) failed\n", __func__));
-    Status = EFI_OUT_OF_RESOURCES;
-    goto ErrorFreeDescs;
-  }
-
-  Eqos->TxBuffer = TxBuf;
-
   RxBuf = AllocatePages (EFI_SIZE_TO_PAGES (EQOS_RX_BUFFER_SIZE));
   if (RxBuf == NULL) {
     DEBUG ((DEBUG_ERROR, "%a: AllocatePages(RxBuf) failed\n", __func__));
     Status = EFI_OUT_OF_RESOURCES;
-    goto ErrorFreeTxBuf;
+    goto ErrorFreeDescs;
   }
 
   Eqos->RxBuffer = RxBuf;
@@ -1672,8 +1665,6 @@ EqosAllocateDescAndBuffer (
 
   return EFI_SUCCESS;
 
-ErrorFreeTxBuf:
-  FreePages (TxBuf, EFI_SIZE_TO_PAGES (EQOS_TX_BUFFER_SIZE));
 ErrorFreeDescs:
   EqosFreeDescs (Eqos);
 
@@ -1694,11 +1685,6 @@ EqosFreeDescAndBuffer (
   if (Eqos->RxBuffer != NULL) {
     FreePages (Eqos->RxBuffer, EFI_SIZE_TO_PAGES (EQOS_RX_BUFFER_SIZE));
     Eqos->RxBuffer = NULL;
-  }
-
-  if (Eqos->TxBuffer != NULL) {
-    FreePages (Eqos->TxBuffer, EFI_SIZE_TO_PAGES (EQOS_TX_BUFFER_SIZE));
-    Eqos->TxBuffer = NULL;
   }
 
   if (Eqos->Descs != NULL) {
@@ -1917,6 +1903,13 @@ EqosDeinit (
 
   ASSERT (Eqos != NULL);
   ASSERT (Eqos->Config != NULL);
+
+  if (Eqos->Started) {
+    Status = EqosStop (Eqos);
+    if (EFI_ERROR (Status)) {
+      return Status;
+    }
+  }
 
   if (Eqos->Mdio != NULL) {
     Status = MdioFree (Eqos->Mdio);

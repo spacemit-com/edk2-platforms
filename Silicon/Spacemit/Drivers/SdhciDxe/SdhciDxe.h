@@ -6,8 +6,8 @@
  *
  **/
 
-#ifndef __SDHCIDXE_H__
-#define __SDHCIDXE_H__
+#ifndef SDHCIDXE_H_
+#define SDHCIDXE_H_
 
 #include <Library/BaseLib.h>
 #include <Library/DebugLib.h>
@@ -17,6 +17,7 @@
 #include <Library/MemoryManagementLib.h>
 #include <Library/PinctrlPcdConfig.h>
 
+#include <Protocol/EmbeddedGpio.h>
 #include <Protocol/NonDiscoverableDevice.h>
 #include <Protocol/PciIo.h>
 #include <Protocol/SdMmcOverride.h>
@@ -27,14 +28,25 @@
 #include "SdhciPciHci.h"
 
 #define SDCARD_BASE   FixedPcdGet64 (PcdSdCardBaseAddress)
+#define SDIO_BASE     FixedPcdGet64 (PcdSdioBaseAddress)
 #define EMMC_BASE     FixedPcdGet64 (PcdEmmcBaseAddress)
 #define SDHCI_REG_SZ  SIZE_4KB
 
 #define SDCARD_CONTROLLER_NAME  (PcdGetPtr(PcdSdCardControllerName))
+#define SDIO_CONTROLLER_NAME    (PcdGetPtr(PcdSdioControllerName))
 #define EMMC_CONTROLLER_NAME    (PcdGetPtr(PcdEmmcControllerName))
 
 #define SDCARD_CLOCK_RATE  (PcdGet64(PcdSdCardClockRate))
+#define SDIO_CLOCK_RATE    (PcdGet64(PcdSdioClockRate))
 #define EMMC_CLOCK_RATE    (PcdGet64(PcdEmmcClockRate))
+
+/* Pinctrl/clock controller ids, matching the SDH<n> clock names */
+#define SDCARD_CONTROLLER_ID  0
+#define SDIO_CONTROLLER_ID    1
+#define EMMC_CONTROLLER_ID    2
+
+/* Sentinel for the SDIO power-sequence GPIO PCDs: pin 0 is a valid GPIO */
+#define SDIO_GPIO_NOT_IMPLEMENTED  MAX_UINT32
 
 /* Spacemit SDH vendor registers define */
 #define SPACEMIT_SDHC_OP_EXT_REG  0x108
@@ -64,7 +76,6 @@
 
 #define SPACEMIT_SDHC_DLINE_CFG_REG  0x134
 #define  SDHC_RX_DLINE_REG           GENMASK(7, 0)
-#define  SDHC_RX_DLINE_GAIN          BIT(8)
 #define  SDHC_TX_DLINE_REG           GENMASK(23, 16)
 
 #define SPACEMIT_SDHC_PHY_CTRL_REG  0x160
@@ -146,4 +157,4 @@ typedef struct {
   UINT32    Hs400         : 1; // bit 63
 } SD_MMC_HC_SLOT_CAP;
 
-#endif // __SDHCIDXE_H__
+#endif // SDHCIDXE_H_

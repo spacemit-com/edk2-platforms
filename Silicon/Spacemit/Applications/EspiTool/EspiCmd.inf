@@ -1,0 +1,51 @@
+## @file
+#  SpacemiT eSPI / EC debug tool for UEFI Shell.
+#
+#  Copyright (c) 2026, SpacemiT Co., Ltd. All rights reserved.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x00010006
+  BASE_NAME                      = UefiShellEctoolLib
+  FILE_GUID                      = A1C3E8F2-7D4B-4E91-B0C5-2A6F8D3E51A7
+  MODULE_TYPE                    = UEFI_APPLICATION
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = NULL|UEFI_APPLICATION UEFI_DRIVER
+  CONSTRUCTOR                    = ShellEctoolLibConstructor
+  DESTRUCTOR                     = ShellEctoolLibDestructor
+
+[Sources]
+  EspiCmd.c
+  EspiCmd.uni
+
+[Packages]
+  MdePkg/MdePkg.dec
+  ShellPkg/ShellPkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  Silicon/Spacemit/SpacemitPkg.dec
+  Silicon/Spacemit/K3/K3.dec
+
+[LibraryClasses]
+  UefiLib
+  UefiBootServicesTableLib
+  MemoryAllocationLib
+  BaseLib
+  DebugLib
+  ShellCommandLib
+  ShellLib
+  HiiLib
+  SpacemitEcLib
+  PcdLib
+
+[Protocols]
+  gSpacemitEspiProtocolGuid    ## CONSUMES
+
+[Guids]
+  gShellEctoolHiiGuid
+
+[Pcd]
+  gSpacemitK3TokenSpaceGuid.PcdEspiModeEnable
+
+[BuildOptions.RISCV64]
+  GCC:*_*_*_DLINK_FLAGS = -z noexecstack -z relro -z now

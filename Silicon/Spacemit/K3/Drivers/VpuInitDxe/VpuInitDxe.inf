@@ -1,0 +1,40 @@
+## @file
+#  Spacemit K3 VPU firmware initialization driver.
+#
+#  Copyright (c) 2026, Spacemit Limited. All rights reserved.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001B
+  BASE_NAME                      = SpacemitK3VpuInitDxe
+  FILE_GUID                      = fe2fceb6-99af-4f8a-a378-f102946bb9fa
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = SpacemitK3VpuInitDxeInitialize
+
+[Sources]
+  VpuInitDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  Silicon/Spacemit/SpacemitPkg.dec
+  Silicon/Spacemit/K3/K3.dec
+
+[LibraryClasses]
+  DebugLib
+  IoLib
+  PcdLib
+  UefiBootServicesTableLib
+  UefiDriverEntryPoint
+
+[FixedPcd]
+  gSpacemitK3TokenSpaceGuid.PcdSpacemitAPMURegBase
+
+[Protocols]
+  gSpacemitSiliconClockCtrlProtocolGuid  ## CONSUMES
+
+[Depex]
+  gSpacemitSiliconClockCtrlProtocolGuid

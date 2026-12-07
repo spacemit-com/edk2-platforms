@@ -97,6 +97,10 @@
 #define OVRD_STATUS  BIT10
 #define CFG_STATUS   BIT9
 
+#define PCIE_PHY_OVERRIDE  0x18
+#define OVRD_MPU_U3        BIT17
+#define CFG_MPU_U3         BIT16
+
 #define PHY_PU_CK_REG  0x54
 #define PU_REFCLK_100  BIT25
 

@@ -30,6 +30,7 @@ STATIC const TLV_INFO_CONFIG  ConfigInfo[] = {
   { "ddr_tx_odt",       TLV_CODE_DDR_TX_ODT,     TlvDataUint8     },
   { "ddr_datarate",     TLV_CODE_DDR_DATARATE,   TlvDataUint16    },
   { "ethaddr",          TLV_CODE_MAC_BASE,       TlvDataStructure },
+  { "ethaddr_count",    TLV_CODE_MAC_SIZE,       TlvDataUint16    },
   { "wifi_addr",        TLV_CODE_WIFI_MAC_ADDR,  TlvDataStructure },
   { "bt_addr",          TLV_CODE_BLUETOOTH_ADDR, TlvDataStructure }
 };
@@ -161,6 +162,7 @@ STATIC CONST SPACEMIT_PLATFROM_INFO  PlatformInfo[] = {
   { "ddr_datarate",     ReadInfoFromTLV,   NULL },
   { "ddr_tx_odt",       ReadInfoFromTLV,   NULL },
   { "ethaddr",          ReadInfoFromTLV,   NULL },
+  { "ethaddr_count",    ReadInfoFromTLV,   NULL },
   { "wifi_addr",        ReadInfoFromTLV,   NULL },
   { "bt_addr",          ReadInfoFromTLV,   NULL },
   { "mem_layout",       GetMemLayoutInfo,  NULL },

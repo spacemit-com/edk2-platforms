@@ -87,28 +87,6 @@
 		compatible = "simple-bus";
 		ranges;
 
-		clint0: clint@f1810000 {
-			compatible = "riscv,clint0";
-			interrupts-extended = <&cpu0_intc  3 &cpu0_intc  7
-				&cpu1_intc  3 &cpu1_intc  7
-				&cpu2_intc  3 &cpu2_intc  7
-				&cpu3_intc  3 &cpu3_intc  7
-				&cpu4_intc  3 &cpu4_intc  7
-				&cpu5_intc  3 &cpu5_intc  7
-				&cpu6_intc  3 &cpu6_intc  7
-				&cpu7_intc  3 &cpu7_intc  7
-				&cpu8_intc  3 &cpu8_intc  7
-				&cpu9_intc  3 &cpu9_intc  7
-				&cpu10_intc  3 &cpu10_intc  7
-				&cpu11_intc  3 &cpu11_intc  7
-				&cpu12_intc  3 &cpu12_intc  7
-				&cpu13_intc  3 &cpu13_intc  7
-				&cpu14_intc  3 &cpu14_intc  7
-				&cpu15_intc  3 &cpu15_intc  7
-			>;
-			reg = <0x0 0xf1810000 0x0 0x00010000>;
-			clint,has-no-64bit-mmio;
-		};
 
 		maplic: interrupt-controller@f1800000 {
 			compatible = "riscv,aplic";
@@ -257,6 +235,13 @@
 			compatible = "riscv,rpmi-system-reset";
 			mboxes = <&rpmi_shmem_mbox 3>;
 			riscv,sbi-mpxy-channel-id = <3>;
+			status = "okay";
+		};
+
+		rpmi_mpxy_cppc: rpmi-mpxy-cppc@0 {
+			compatible = "riscv,rpmi-cppc";
+			mboxes = <&rpmi_shmem_mbox 6>;
+			riscv,sbi-mpxy-channel-id = <6>;
 			status = "okay";
 		};
 

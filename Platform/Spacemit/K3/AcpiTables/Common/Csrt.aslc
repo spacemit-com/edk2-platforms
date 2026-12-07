@@ -1,0 +1,126 @@
+/** @file
+  Core System Resource Table (CSRT) for the K3 audio DMA path.
+
+  Declares the request-line range owned by each DMA controller that can
+  serve the audio path, so drivers/dma/acpi-dma.c can disambiguate
+  controllers by range instead of by registration order.  Without this
+  table every controller reports a zero request-line range, the
+  "smallest matching slave_id" tie-breaker in
+  acpi_dma_request_slave_chan_by_index() cannot separate two SPMT0019
+  instances, and ADM2/ADM3 bind non-deterministically.
+
+  Matching rule (drivers/dma/acpi-dma.c:acpi_dma_parse_resource_group):
+  a group matches an ACPI device when
+    - grp->shared_info_length == sizeof (EFI_ACPI_CSRT_SHARED_INFO), and
+    - MmioBaseLow/High equal the LAST IORESOURCE_MEM of the device _CRS, and
+    - acpi_register_gsi(GsiInterrupt, mode, polarity) returns the LAST
+      IORESOURCE_IRQ of that _CRS.
+
+    PDMA   (SPMT0016, UID 0) : 0..63    (64 lines, single controller)
+    ADMA0  (SPMT0019, UID 0) : 64..65   (ri2s0)
+    ADMA1  (SPMT0019, UID 1) : 66..67   (ri2s1, rpmsg-assigned)
+    ADMA2  (SPMT0019, UID 2) : 68..69   (ri2s2 / DP0 path)
+    ADMA3  (SPMT0019, UID 3) : 70..71   (ri2s3 / DP1 path, active)
+
+  Copyright (c) 2026, SpacemiT Co., Ltd. All rights reserved.<BR>
+
+  SPDX-License-Identifier: BSD-2-Clause-Patent
+**/
+
+#include <IndustryStandard/Acpi.h>
+#include <IndustryStandard/CsrtTable.h>
+#include "K3PlatformAcpi.h"
+
+#pragma pack(1)
+typedef struct {
+  EFI_ACPI_DESCRIPTION_HEADER    Header;
+  EFI_ACPI_CSRT_GROUP            PdmaGroup;
+  EFI_ACPI_CSRT_SHARED_INFO      PdmaSharedInfo;
+  EFI_ACPI_CSRT_GROUP            Adma0Group;
+  EFI_ACPI_CSRT_SHARED_INFO      Adma0SharedInfo;
+  EFI_ACPI_CSRT_GROUP            Adma1Group;
+  EFI_ACPI_CSRT_SHARED_INFO      Adma1SharedInfo;
+  EFI_ACPI_CSRT_GROUP            Adma2Group;
+  EFI_ACPI_CSRT_SHARED_INFO      Adma2SharedInfo;
+  EFI_ACPI_CSRT_GROUP            Adma3Group;
+  EFI_ACPI_CSRT_SHARED_INFO      Adma3SharedInfo;
+} EFI_ACPI_CORE_SYSTEM_RESOURCE_TABLE;
+#pragma pack()
+
+//
+// Group Length covers the group header plus its shared info.  No resource
+// descriptors are appended: acpi-dma.c reads only the shared info.
+//
+#define CSRT_GROUP_LENGTH  (sizeof (EFI_ACPI_CSRT_GROUP) + sizeof (EFI_ACPI_CSRT_SHARED_INFO))
+
+#define CSRT_GROUP_HEADER(Device, SubDevice)                       \
+  {                                                                \
+    CSRT_GROUP_LENGTH,              /* Length */                   \
+    0x00000000,                     /* VendorId */                 \
+    0x00000000,                     /* SubvendorId */              \
+    Device,                         /* DeviceId (SPMT00xx) */      \
+    SubDevice,                      /* SubdeviceId (_UID) */       \
+    0x0000,                         /* Revision */                 \
+    0x0000,                         /* Reserved */                 \
+    sizeof (EFI_ACPI_CSRT_SHARED_INFO)  /* SharedInfoLength */     \
+  }
+
+#define CSRT_SHARED_INFO(Mmio, Gsi, Base, Num, Width)              \
+  {                                                                \
+    0x0000,                         /* MajorVersion */             \
+    0x0000,                         /* MinorVersion */             \
+    Mmio,                           /* MmioBaseLow */              \
+    0x00000000,                     /* MmioBaseHigh */             \
+    Gsi,                            /* GsiInterrupt */             \
+    0x00,                           /* InterruptPolarity (ActiveHigh) */ \
+    0x00,                           /* InterruptMode (Level) */    \
+    Num,                            /* NumChannels */              \
+    Width,                          /* DmaAddressWidth */          \
+    Base,                           /* BaseRequestLine */          \
+    Num,                            /* NumHandshakeSignals */      \
+    0x00000000                      /* MaxBlockSize */             \
+  }
+
+STATIC EFI_ACPI_CORE_SYSTEM_RESOURCE_TABLE  Csrt = {
+  ACPI_HEADER (
+    EFI_ACPI_6_6_CORE_SYSTEM_RESOURCE_TABLE_SIGNATURE,
+    EFI_ACPI_CORE_SYSTEM_RESOURCE_TABLE,
+    0x00000000
+    ),
+
+  //
+  // PDMA (SPMT0016): _CRS has one Memory32Fixed (0xD4000000) and one Interrupt (72).
+  //
+  CSRT_GROUP_HEADER (0x0016, 0x0000),
+  CSRT_SHARED_INFO  (0xD4000000, 72, 0, 64, 64),
+
+  //
+  // ADMA0 (SPMT0019, _UID 0): key is buf_addr 0xC08D0000 and the rx GSI 258
+  //
+  CSRT_GROUP_HEADER (0x0019, 0x0000),
+  CSRT_SHARED_INFO  (0xC08D0000, 258, 64, 2, 64),
+
+  //
+  // ADMA1 (SPMT0019, _UID 1): key is buf_addr 0xC08D0100 and the rx GSI 261.
+  //
+  CSRT_GROUP_HEADER (0x0019, 0x0001),
+  CSRT_SHARED_INFO  (0xC08D0100, 261, 66, 2, 64),
+
+  //
+  // ADMA2 (SPMT0019, _UID 2): key is buf_addr 0xC08D0200 and the rx GSI 264.
+  //
+  CSRT_GROUP_HEADER (0x0019, 0x0002),
+  CSRT_SHARED_INFO  (0xC08D0200, 264, 68, 2, 64),
+
+  //
+  // ADMA3 (SPMT0019, _UID 3): key is buf_addr 0xC08D0300 and the rx GSI 267.
+  //
+  CSRT_GROUP_HEADER (0x0019, 0x0003),
+  CSRT_SHARED_INFO  (0xC08D0300, 267, 70, 2, 64),
+};
+
+//
+// Reference the table being generated to prevent the optimizer
+// from removing the data structure from the executable
+//
+VOID *CONST  ReferenceAcpiTable = &Csrt;

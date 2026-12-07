@@ -18,12 +18,13 @@ FieldShift (
   UINTN  Mask
   )
 {
+  UINTN  Shift = 0;
+
   if (Mask == 0) {
     ASSERT (FALSE);
     return 0;
   }
 
-  UINTN  Shift = 0;
   while ((Mask & 1) == 0) {
     Shift++;
     Mask >>= 1;
@@ -33,14 +34,7 @@ FieldShift (
 }
 
 #define FIELD_PREP(mask, val) \
-  ({ \
-    UINTN _mask = (UINTN)(mask); \
-    UINTN _val  = (UINTN)(val); \
-    UINTN _shift = FieldShift(_mask); \
-    UINTN _max_val = _mask >> _shift; \
-    ASSERT((_val & ~_max_val) == 0); \
-    ((_val << _shift) & _mask); \
-  })
+  (((UINTN)(val) << FieldShift((UINTN)(mask))) & (UINTN)(mask))
 
 STATIC
 EFI_STATUS
@@ -122,29 +116,29 @@ SdMmcClkInit (
   )
 {
   EFI_STATUS                  Status;
-  SILICON_CLOCKCTRL_PROTOCOL  *mClockCtrlProtocol;
+  SILICON_CLOCKCTRL_PROTOCOL  *ClockCtrlProtocol;
 
   Status = gBS->LocateProtocol (
                                 &gSpacemitSiliconClockCtrlProtocolGuid,
                                 NULL,
-                                (VOID **)&mClockCtrlProtocol
+                                (VOID **)&ClockCtrlProtocol
                                 );
   if (EFI_ERROR (Status)) {
-    DEBUG ((DEBUG_ERROR, "[%a]:[%dL] Status=%r\n", __FUNCTION__, __LINE__, Status));
+    DEBUG ((DEBUG_ERROR, "[%a]:[%dL] Status=%r\n", __func__, __LINE__, Status));
     return Status;
   }
 
-  mClockCtrlProtocol->SetClockState (
-                                     mClockCtrlProtocol,
-                                     ControllerName,
-                                     ENABLE_CLOCK
-                                     );
-
-  mClockCtrlProtocol->SetClockRate (
-                                    mClockCtrlProtocol,
+  ClockCtrlProtocol->SetClockState (
+                                    ClockCtrlProtocol,
                                     ControllerName,
-                                    ClockRate
+                                    ENABLE_CLOCK
                                     );
+
+  ClockCtrlProtocol->SetClockRate (
+                                   ClockCtrlProtocol,
+                                   ControllerName,
+                                   ClockRate
+                                   );
 
   return EFI_SUCCESS;
 }
@@ -182,6 +176,71 @@ SdMmcPinCtrlInit (
                                             );
   if (EFI_ERROR (Status)) {
     DEBUG ((DEBUG_WARN, "%a: failed to set pinctrl group Status=%r\n", __func__, Status));
+  }
+}
+
+/**
+  Run the SDIO module power-on sequence.
+
+  The VMMC rail and the REG_ON line are board wiring described in DT by a
+  regulator-fixed and an mmc-pwrseq-simple node, neither of which has an ACPI
+  binding. Nothing in the OS ACPI path brings them up, so do it here: enable
+  the rail and release REG_ON.
+**/
+STATIC
+VOID
+SdioPowerOn (
+  VOID
+  )
+{
+  EFI_STATUS     Status;
+  EMBEDDED_GPIO  *GpioProtocol;
+  UINT32         VmmcPin;
+  UINT32         ResetPin;
+
+  VmmcPin  = PcdGet32 (PcdSdioVmmcGpioPin);
+  ResetPin = PcdGet32 (PcdSdioResetGpioPin);
+
+  if ((VmmcPin == SDIO_GPIO_NOT_IMPLEMENTED) &&
+      (ResetPin == SDIO_GPIO_NOT_IMPLEMENTED))
+  {
+    return;
+  }
+
+  Status = gBS->LocateProtocol (
+                                &gEmbeddedGpioProtocolGuid,
+                                NULL,
+                                (VOID **)&GpioProtocol
+                                );
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: no GPIO protocol Status=%r\n", __func__, Status));
+    return;
+  }
+
+  // Enable the VMMC rail.
+  if (VmmcPin != SDIO_GPIO_NOT_IMPLEMENTED) {
+    Status = GpioProtocol->Set (
+                                GpioProtocol,
+                                (EMBEDDED_GPIO_PIN)VmmcPin,
+                                PcdGetBool (PcdSdioVmmcGpioActiveHigh)
+                                  ? GPIO_MODE_OUTPUT_1 : GPIO_MODE_OUTPUT_0
+                                );
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "%a: VMMC gpio %u failed %r\n", __func__, VmmcPin, Status));
+    }
+  }
+
+  // Release reset: drive REG_ON to its inactive level so the module runs.
+  if (ResetPin != SDIO_GPIO_NOT_IMPLEMENTED) {
+    Status = GpioProtocol->Set (
+                                GpioProtocol,
+                                (EMBEDDED_GPIO_PIN)ResetPin,
+                                PcdGetBool (PcdSdioResetGpioActiveHigh)
+                                  ? GPIO_MODE_OUTPUT_0 : GPIO_MODE_OUTPUT_1
+                                );
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "%a: REG_ON gpio %u failed %r\n", __func__, ResetPin, Status));
+    }
   }
 }
 
@@ -245,7 +304,7 @@ SdMmcPhyDllInit (
                                100
                                );
   if (EFI_ERROR (Status)) {
-    DEBUG ((DEBUG_INFO, "SdMmcPhyDllInit: wait dll lock failed with %r\n", Status));
+    DEBUG ((DEBUG_WARN, "SdMmcPhyDllInit: wait dll lock failed with %r\n", Status));
   }
 }
 
@@ -291,7 +350,7 @@ SdMmcPostSelectHs400 (
   IN EFI_PCI_IO_PROTOCOL  *PciIo
   )
 {
-  return SdMmcPhyDllInit (PciIo);
+  SdMmcPhyDllInit (PciIo);
 }
 
 STATIC
@@ -302,32 +361,12 @@ SdMmcRxTuningPrepare (
   IN UINT8                Dline
   )
 {
-  EFI_STATUS  Status;
-  UINT32      Cfg;
-
-  Status = SdhciHcRwMmio (PciIo, 0, SPACEMIT_SDHC_DLINE_CFG_REG, TRUE, sizeof (Cfg), &Cfg);
-  if (EFI_ERROR (Status)) {
-    return;
-  }
-
-  if ((Timing == SdMmcUhsSdr50) && (Cfg & 0x40)) {
-    SpacemitSdMmcClrSetBits (
-                             PciIo,
-                             SDHC_RX_DLINE_REG |
-                             SDHC_RX_DLINE_GAIN,
-                             FIELD_PREP (SDHC_RX_DLINE_REG, Dline) |
-                             FIELD_PREP (SDHC_RX_DLINE_GAIN, 1),
-                             SPACEMIT_SDHC_DLINE_CFG_REG
-                             );
-  } else {
-    SpacemitSdMmcClrSetBits (
-                             PciIo,
-                             SDHC_RX_DLINE_REG |
-                             SDHC_RX_DLINE_GAIN,
-                             FIELD_PREP (SDHC_RX_DLINE_REG, Dline),
-                             SPACEMIT_SDHC_DLINE_CFG_REG
-                             );
-  }
+  SpacemitSdMmcClrSetBits (
+                           PciIo,
+                           SDHC_RX_DLINE_REG,
+                           FIELD_PREP (SDHC_RX_DLINE_REG, Dline),
+                           SPACEMIT_SDHC_DLINE_CFG_REG
+                           );
 
   SpacemitSdMmcSetBits (PciIo, SDHC_DLINE_PU, SPACEMIT_SDHC_DLINE_CTRL_REG);
   gBS->Stall (5);
@@ -353,7 +392,7 @@ SdMmcTxTuningPrepare (
   /* set TX_DLINE_REG */
   SpacemitSdMmcClrSetBits (
                            PciIo,
-                           SDHC_RX_DLINE_GAIN,
+                           SDHC_TX_DLINE_REG,
                            FIELD_PREP (SDHC_TX_DLINE_REG, TX_TUNING_DLINE_REG),
                            SPACEMIT_SDHC_DLINE_CFG_REG
                            );
@@ -364,8 +403,8 @@ SdMmcTxTuningPrepare (
                            FIELD_PREP (SDHC_TX_DLINE_CODE, TxDelaycode),
                            SPACEMIT_SDHC_DLINE_CTRL_REG
                            );
-  /* set SDHC_TX_INT_CLK_SEL */
-  SpacemitSdMmcSetBits (PciIo, SDHC_TX_INT_CLK_SEL, SPACEMIT_SDHC_TX_CFG_REG);
+  /* set TX_MUX_SEL */
+  SpacemitSdMmcSetBits (PciIo, SDHC_TX_MUX_SEL, SPACEMIT_SDHC_TX_CFG_REG);
   SpacemitSdMmcSetBits (PciIo, SDHC_DLINE_PU, SPACEMIT_SDHC_DLINE_CTRL_REG);
 }
 
@@ -376,8 +415,9 @@ SdMmcTuningPre (
   IN SD_MMC_BUS_MODE      Timing
   )
 {
-  DEBUG ((DEBUG_INFO, "%a: Timing %d\n", __FUNCTION__, Timing));
   UINT8  TxDelaycode;
+
+  DEBUG ((DEBUG_INFO, "%a: Timing %d\n", __func__, Timing));
 
   if (PcdGet8 (PcdSdCardTxDelayCode) != 0) {
     TxDelaycode = PcdGet8 (PcdSdCardTxDelayCode);
@@ -415,7 +455,7 @@ SdMmcHcUhsSignaling (
   IN SD_MMC_BUS_MODE      Timing
   )
 {
-  DEBUG ((DEBUG_INFO, "%a: Timing %d\n", __FUNCTION__, Timing));
+  DEBUG ((DEBUG_INFO, "%a: Timing %d\n", __func__, Timing));
 
   return EFI_SUCCESS;
 }
@@ -451,10 +491,10 @@ SwitchClockFreqPost (
     return Status;
   }
 
-  /* according to the SDHC_TX_CFG_REG(0x11c<bit>),P
-  * set TX_INT_CLK_SEL to gurantee the hold time
-  * at default speed mode or HS/SDR12/SDR25/SDR50 mode.
-  */
+  /* according to the SDHC_TX_CFG_REG(0x11c<bit>),
+   * set TX_INT_CLK_SEL to guarantee the hold time
+   * at default speed mode or HS/SDR12/SDR25/SDR50 mode.
+   */
   if ((Timing == SdMmcMmcLegacy) ||
       (Timing == SdMmcMmcHsSdr) ||
       (Timing == SdMmcMmcHsDdr) ||
@@ -549,7 +589,9 @@ SdMmcNotifyPhase (
     return EFI_NOT_FOUND;
   }
 
-  ASSERT (Slot == 0);
+  if (Slot != 0) {
+    return EFI_INVALID_PARAMETER;
+  }
 
   switch (PhaseType) {
     case EdkiiSdMmcInitHostPre:
@@ -655,7 +697,9 @@ SdMmcCapability (
     return EFI_NOT_FOUND;
   }
 
-  ASSERT (Slot == 0);
+  if (Slot != 0) {
+    return EFI_INVALID_PARAMETER;
+  }
 
   if (ControllerType == SdMmcTypeSd) {
     /* 0: removable, 1: embedded */
@@ -687,12 +731,19 @@ SdhciDxeInitialize (
 {
   EFI_STATUS  Status;
 
-  DEBUG ((DEBUG_INFO, "%a\n", __FUNCTION__));
+  DEBUG ((
+          DEBUG_INFO,
+          "%a: sdcard=%d sdio=%d emmc=%d\n",
+          __func__,
+          PcdGetBool (PcdSdCardIsEnabled),
+          PcdGetBool (PcdSdioIsEnabled),
+          PcdGetBool (PcdEmmcIsEnabled)
+          ));
 
   if (PcdGetBool (PcdSdCardIsEnabled)) {
     MapRegToGcdMmioSpace (SDCARD_BASE, SIZE_4KB);
     SdMmcClkInit ((CONST CHAR8 *)SDCARD_CONTROLLER_NAME, SDCARD_CLOCK_RATE);
-    SdMmcPinCtrlInit (0);
+    SdMmcPinCtrlInit (SDCARD_CONTROLLER_ID);
     Status = RegisterNonDiscoverableMmioDevice (
                                                 NonDiscoverableDeviceTypeSdhci,
                                                 NonDiscoverableDeviceDmaTypeNonCoherent,
@@ -703,6 +754,13 @@ SdhciDxeInitialize (
                                                 SDHCI_REG_SZ
                                                 );
     ASSERT_EFI_ERROR (Status);
+  }
+
+  if (PcdGetBool (PcdSdioIsEnabled)) {
+    MapRegToGcdMmioSpace (SDIO_BASE, SIZE_4KB);
+    SdMmcClkInit ((CONST CHAR8 *)SDIO_CONTROLLER_NAME, SDIO_CLOCK_RATE);
+    SdMmcPinCtrlInit (SDIO_CONTROLLER_ID);
+    SdioPowerOn ();
   }
 
   if (PcdGetBool (PcdEmmcIsEnabled)) {
@@ -724,7 +782,7 @@ SdhciDxeInitialize (
                                           &ImageHandle,
                                           &gEdkiiSdMmcOverrideProtocolGuid,
                                           EFI_NATIVE_INTERFACE,
-                                          (VOID **)&mSdMmcOverride
+                                          (VOID *)&mSdMmcOverride
                                           );
   ASSERT_EFI_ERROR (Status);
 

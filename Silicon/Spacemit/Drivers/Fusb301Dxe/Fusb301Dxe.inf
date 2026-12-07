@@ -1,0 +1,53 @@
+## @file
+#  FUSB301 USB Type-C Port Controller DXE Driver
+#
+#  Initializes FUSB301 in DRP mode over the I2C framework and publishes
+#  the generic SPACEMIT_TYPEC_ORIENTATION_PROTOCOL so other drivers can
+#  query the CC (cable) orientation on demand.
+#
+#  Copyright (c) 2026, SpacemiT Co., Ltd. All rights reserved.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001B
+  BASE_NAME                      = Fusb301Dxe
+  FILE_GUID                      = 8A3B4C5D-6E7F-4A8B-9C0D-1E2F3A4B5C6D
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = Fusb301DxeEntryPoint
+
+[Sources]
+  Fusb301Dxe.c
+  Fusb301Dxe.h
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  Silicon/Spacemit/SpacemitPkg.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+  DebugLib
+  TimerLib
+  BaseMemoryLib
+  MemoryAllocationLib
+  PcdLib
+
+[Protocols]
+  gEfiDriverBindingProtocolGuid          ## PRODUCES
+  gEfiI2cIoProtocolGuid                  ## CONSUMES
+  gSpacemitTypeCOrientationProtocolGuid  ## PRODUCES
+
+[Pcd]
+  gSpacemitTokenSpaceGuid.PcdFusb301IsEnabled        ## CONSUMES
+  gSpacemitTokenSpaceGuid.PcdFusb301I2cAddress       ## CONSUMES
+
+[Depex]
+  # A UEFI driver model driver only registers its DriverBinding here; it must
+  # be in place before I2cBus connects the slave handles, so do not gate this
+  # on gEfiI2cIoProtocolGuid (that protocol only appears once those handles
+  # are already being connected).
+  TRUE

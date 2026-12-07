@@ -27,6 +27,7 @@
 #define CTF2301_PWM_MAX_VALUE  0xFF
 
 #define I2C_DEVICE_ADDRESS(DeviceIndex)  ((DeviceIndex) & 0xFF)
+#define I2C_DEVICE_BUS(DeviceIndex)      (((DeviceIndex) >> 8) & 0xFF)
 
 EFI_STATUS
 EFIAPI

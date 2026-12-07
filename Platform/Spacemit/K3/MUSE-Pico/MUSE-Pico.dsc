@@ -25,15 +25,42 @@
   DEFINE NETWORK_PXE_BOOT_ENABLE     = TRUE
   DEFINE NETWORK_HTTP_BOOT_ENABLE    = TRUE
   DEFINE ACPIVIEW_ENABLE             = FALSE
-  DEFINE ACPI_ENABLE                 = FALSE
+  DEFINE ACPI_ENABLE                 = TRUE
+  DEFINE ACPI_A100_ENABLE            = TRUE
+  DEFINE ESPI_EC_ENABLE              = TRUE
+  DEFINE EC_FMP_ENABLE               = TRUE
+!ifndef EC_FMP_MAINTENANCE_ENABLE
+  DEFINE EC_FMP_MAINTENANCE_ENABLE = FALSE
+!endif
+!ifndef EC_FMP_POWER_APPROVED
+  DEFINE EC_FMP_POWER_APPROVED = FALSE
+!endif
+  DEFINE EC_FMP_FILE_GUID            = 45C72890-0BDC-4353-966E-03EB985CCE5C
+!ifndef EC_FMP_CERT_INCLUDE
+  DEFINE EC_FMP_CERT_INCLUDE = Platform/Spacemit/K3/MUSE-Pico/EcFmpTrust.dsc.inc
+!endif
+  DEFINE ESPI_DIAGNOSTICS_ENABLE     = FALSE
+  DEFINE LPI_NONRET_ENABLE           = FALSE
 
   POSTBUILD                      = python3 Platform/Spacemit/PostBuild.py --post Platform/Spacemit/K3/MUSE-Pico/PostBuild.cfg
 
 [SkuIds]
   0|DEFAULT
-  1|COM260
-  2|FML13V05
-  3|EVB
+  # Preserve the legacy Pico fallback for the existing board overrides.
+  1|COM260|PICO_ITX
+  2|FML13V05|PICO_ITX
+  3|EVB|PICO_ITX
+  4|AIBOOK|PICO_ITX
+  5|PICO_ITX|DEFAULT
+
+!if $(EC_FMP_ENABLE) == TRUE
+!if $(ESPI_EC_ENABLE) != TRUE
+!error EC_FMP_ENABLE requires ESPI_EC_ENABLE
+!endif
+!if $(CAPSULE_ENABLE) != TRUE
+!error EC_FMP_ENABLE requires CAPSULE_ENABLE
+!endif
+!endif
 
 !include MdePkg/MdeLibs.dsc.inc
 !include Silicon/Spacemit/Spacemit.dsc.inc
@@ -49,6 +76,8 @@
 [LibraryClasses.common]
   PlatformBootManagerLib|Silicon/Spacemit/Library/PlatformBootManagerLib/PlatformBootManagerLib.inf
   BoardPinctrlMapLib|Platform/Spacemit/K3/MUSE-Pico/Library/BoardPinctrlMapLib/BoardPinctrlMapLib.inf
+  SpacemitEcLib|Silicon/Spacemit/Library/EcLib/EcLib.inf
+  EcPldmUpdateLib|Silicon/Spacemit/K3/Library/EcPldmUpdateLib/EcPldmUpdateLib.inf
 
   NetLib|NetworkPkg/Library/DxeNetLib/DxeNetLib.inf
   ResetSystemLib|Silicon/Spacemit/K3/Library/ResetSystemLib/ResetSystemLib.inf
@@ -74,6 +103,14 @@
   # lib for GMAC
   DmaLib|EmbeddedPkg/Library/NonCoherentDmaLib/NonCoherentDmaLib.inf
 
+!if $(ACPI_ENABLE) == TRUE
+  # ACPI table factory
+  FdtGatherLib|Silicon/Spacemit/Library/FdtGatherLib/FdtGatherLib.inf
+  AcpiHelperLib|DynamicTablesPkg/Library/Common/AcpiHelperLib/AcpiHelperLib.inf
+  AmlLib|DynamicTablesPkg/Library/Common/AmlLib/AmlLib.inf
+  AcpiWorkerLib|Silicon/Spacemit/Library/AcpiWorkerLib/AcpiWorkerLib.inf
+!endif
+
 [PcdsDynamicDefault.common]
   # The seconds that the firmware will wait before initiating the original default boot selection.
   # 0: immediately
@@ -91,21 +128,8 @@
   gEfiMdeModulePkgTokenSpaceGuid.PcdFirmwareVendor|L"SPACEMIT"
   gEfiMdeModulePkgTokenSpaceGuid.PcdFirmwareVersionString|L"$(PLATFORM_VERSION)"
 
-  # SMBIOS board identity.  Static values come from these PCDs;
-  # SmbiosTlvOverrideDxe rewrites product name, version, SKU and serial
-  # number from the TLV EEPROM at ReadyToBoot.  Non-empty values double as
-  # fallbacks for units without TLV data; empty values report
-  # "Not Specified" and cannot be TLV-overridden.
-  gSpacemitTokenSpaceGuid.PcdSmbiosSystemManufacturer|L"SpacemiT"
-  gSpacemitTokenSpaceGuid.PcdSmbiosSystemProductName|L"k3-pico-itx"
-  gSpacemitTokenSpaceGuid.PcdSmbiosSystemSerialNumber|L"Unknown"
-  gSpacemitTokenSpaceGuid.PcdSmbiosSystemSKU|L"MPK3"
-  gSpacemitTokenSpaceGuid.PcdSmbiosSystemFamily|L"K3"
-  gSpacemitTokenSpaceGuid.PcdSmbiosBaseBoardManufacturer|L"SpacemiT"
-  gSpacemitTokenSpaceGuid.PcdSmbiosBaseBoardProductName|L"k3-pico-itx"
-  gSpacemitTokenSpaceGuid.PcdSmbiosBaseBoardVersion|L"MPK3"
-  gSpacemitTokenSpaceGuid.PcdSmbiosBaseBoardSerialNumber|L"Unknown"
-  gSpacemitTokenSpaceGuid.PcdSmbiosClassisSerialNumber|L"Unknown"
+  # SMBIOS Chassis Type: 0x09 = Laptop
+  gSpacemitTokenSpaceGuid.PcdSmbiosClassisType|0x09
 
 [PcdsDynamicExDefault.common.DEFAULT]
 !if $(CAPSULE_ENABLE)
@@ -114,98 +138,54 @@
   gEfiMdeModulePkgTokenSpaceGuid.PcdSystemFmpCapsuleImageTypeIdGuid|{0x3D, 0x1C, 0xEF, 0x6B, 0x2B, 0x13, 0xF0, 0x45, 0x84, 0xF8, 0x5D, 0xB2, 0x33, 0x0A, 0x46, 0xF5}
 !endif
 
+!include Platform/Spacemit/K3/MUSE-Pico/Boards/DefaultPcd.dsc.inc
+!include Platform/Spacemit/K3/MUSE-Pico/Boards/PicoItx/PicoItxPcd.dsc.inc
+!include Platform/Spacemit/K3/MUSE-Pico/Boards/Com260/Com260Pcd.dsc.inc
+!include Platform/Spacemit/K3/MUSE-Pico/Boards/Fml13v05/Fml13v05Pcd.dsc.inc
+!include Platform/Spacemit/K3/MUSE-Pico/Boards/Evb/EvbPcd.dsc.inc
+!include Platform/Spacemit/K3/MUSE-Pico/Boards/AiBook/AiBookPcd.dsc.inc
+
 [PcdsDynamicDefault.common.DEFAULT]
-  # pico-itx / deb1: activate GMAC0 only (bit 0)
-  gSpacemitK3TokenSpaceGuid.PcdGmacUseMask|0x01
-  # pico-itx / deb1: enable controllers 0,3,4 (PortA + PortD + USB2)
-  gSpacemitK3TokenSpaceGuid.PcdUsbHostEnableMask|0x19
-  # pico-itx / deb1: limit controllers 0,1,2,4 to HS (bit set = HS-only)
-  gSpacemitK3TokenSpaceGuid.PcdUsbHostHsOnlyMask|0x17
-  # deb1: enable PCIe Port A + Port B (runtime split by GPIO detection)
-  gSpacemitK3TokenSpaceGuid.PcdPcieHostEnableMask|0x03
-  # pico-itx / deb1: set pin to low Voltage(1.8v)
-  gSpacemitK3TokenSpaceGuid.PcdPcieHostPinState|"lowvoltage"
+  gSpacemitTokenSpaceGuid.PcdEcI2cBusNumber|0xFF
+  gSpacemitTokenSpaceGuid.PcdEcI2cBusFrequency|400000
+  gSpacemitTokenSpaceGuid.PcdEcI2cDeviceGuid|{0x00}
+  gSpacemitTokenSpaceGuid.PcdEcI2cSlaveAddresses|{0x00}
+  gSpacemitTokenSpaceGuid.PcdUsbRetimerControllerMask|0
 
-  # LCD configuration: eDP@pingroup0 or DP@pingroup1
-  gSpacemitTokenSpaceGuid.PcdDisplayConnectorsPriority.DisplayOrderCount|2
-  gSpacemitTokenSpaceGuid.PcdDisplayConnectorsPriority.DisplayOrder[0].Mode|DpuModeEdp
-  gSpacemitTokenSpaceGuid.PcdDisplayConnectorsPriority.DisplayOrder[0].DpuId|DPU0
-  gSpacemitTokenSpaceGuid.PcdDisplayConnectorsPriority.DisplayOrder[0].PinGroup|0
-  gSpacemitTokenSpaceGuid.PcdDisplayConnectorsPriority.DisplayOrder[1].Mode|DpuModeDp
-  gSpacemitTokenSpaceGuid.PcdDisplayConnectorsPriority.DisplayOrder[1].DpuId|DPU1
-  gSpacemitTokenSpaceGuid.PcdDisplayConnectorsPriority.DisplayOrder[1].PinGroup|1
-
-[PcdsDynamicDefault.common.COM260]
-  # com260: activate GMAC1 only (bit 1)
-  gSpacemitK3TokenSpaceGuid.PcdGmacUseMask|0x02
-  # com260: enable controllers 0,1 (PortA + PortB)
-  gSpacemitK3TokenSpaceGuid.PcdUsbHostEnableMask|0x03
-  # com260: limit controller 0 to HS (bit 0 set = HS-only)
-  gSpacemitK3TokenSpaceGuid.PcdUsbHostHsOnlyMask|0x01
-  # com260: enable PCIe Port A + Port D (bit 0,3)
-  gSpacemitK3TokenSpaceGuid.PcdPcieHostEnableMask|0x09
-  # com260: set pin to default Voltage(3.3v)
-  gSpacemitK3TokenSpaceGuid.PcdPcieHostPinState|"default"
-
-  # LCD configuration: DP@pingroup2, algin data size with UINT32
-  # EDK2 does NOT support field-access syntax overlay; therefore, use a flat structure.
-  gSpacemitTokenSpaceGuid.PcdDisplayConnectorsPriority|{ 1, 0, 0, 0, 4, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0 }
-
-  # enable SDCRAD support
-  gSpacemitTokenSpaceGuid.PcdSdCardIsEnabled|TRUE
-  gSpacemitTokenSpaceGuid.PcdSdCardDetectGpioPin|4
-  gSpacemitTokenSpaceGuid.PcdSdCardDetectActive|TRUE
-
-  gSpacemitK3TokenSpaceGuid.PcdCtf2301Enable|TRUE
-
-[PcdsDynamicDefault.common.FML13V05]
-  # FML13V05 (DeepComputing laptop) hardware configuration
-  # no wired ethernet port on this board
-  gSpacemitK3TokenSpaceGuid.PcdGmacUseMask|0x00
-  # 4x Type-C (PortA DRD + PortB + PortC + PortD) + USB2 internal hub (BT/FG/CAM)
-  gSpacemitK3TokenSpaceGuid.PcdUsbHostEnableMask|0x1F
-  # USB2 host (controller 4) is HS-only hardware
-  gSpacemitK3TokenSpaceGuid.PcdUsbHostHsOnlyMask|0x10
-  # enable PCIe Port A (x4, WiFi) + Port E (pcie4_rc, phy5)
-  gSpacemitK3TokenSpaceGuid.PcdPcieHostEnableMask|0x11
-
-  # LCD configuration: eDP internal panel + DP1 via Type-C PortD (ANX7447)
-  gSpacemitTokenSpaceGuid.PcdDisplayConnectorsPriority.DisplayOrderCount|2
-  gSpacemitTokenSpaceGuid.PcdDisplayConnectorsPriority.DisplayOrder[0].Mode|DpuModeEdp
-  gSpacemitTokenSpaceGuid.PcdDisplayConnectorsPriority.DisplayOrder[0].DpuId|DPU0
-  gSpacemitTokenSpaceGuid.PcdDisplayConnectorsPriority.DisplayOrder[0].PinGroup|0
-  gSpacemitTokenSpaceGuid.PcdDisplayConnectorsPriority.DisplayOrder[1].Mode|DpuModeDp
-  gSpacemitTokenSpaceGuid.PcdDisplayConnectorsPriority.DisplayOrder[1].DpuId|DPU1
-  gSpacemitTokenSpaceGuid.PcdDisplayConnectorsPriority.DisplayOrder[1].PinGroup|1
-
-  # enable SD card support (DTS: cd-gpios = <&gpio 88 0>)
-  gSpacemitTokenSpaceGuid.PcdSdCardIsEnabled|TRUE
-  gSpacemitTokenSpaceGuid.PcdSdCardDetectGpioPin|88
-  gSpacemitTokenSpaceGuid.PcdSdCardDetectActive|TRUE
-
-[PcdsDynamicDefault.common.EVB]
-  # EVB hardware configuration
-  # GMAC0 + GMAC1 + GMAC2 + GMAC3 (all 4 ports available on EVB)
-  gSpacemitK3TokenSpaceGuid.PcdGmacUseMask|0x0F
-  # EVB: enable controllers 0,3,4 (PortA DRD + PortD + USB2)
-  gSpacemitK3TokenSpaceGuid.PcdUsbHostEnableMask|0x19
-  # EVB: limit controller 0,1,2,4 to HS
-  gSpacemitK3TokenSpaceGuid.PcdUsbHostHsOnlyMask|0x17
-
-  # SD card: cd-gpios = <&gpio 2 22 GPIO_ACTIVE_LOW> -> pin 86, active LOW
-  gSpacemitTokenSpaceGuid.PcdSdCardIsEnabled|TRUE
-  gSpacemitTokenSpaceGuid.PcdSdCardDetectGpioPin|86
-  gSpacemitTokenSpaceGuid.PcdSdCardDetectActive|FALSE
-  # eMMC
-  gSpacemitTokenSpaceGuid.PcdEmmcIsEnabled|TRUE
+# These SKUs inherit legacy Pico defaults, but do not share its EC retimer.
+[PcdsDynamicDefault.common.COM260, PcdsDynamicDefault.common.FML13V05, PcdsDynamicDefault.common.EVB, PcdsDynamicDefault.common.AIBOOK]
+  gSpacemitTokenSpaceGuid.PcdEcI2cBusNumber|0xFF
+  gSpacemitTokenSpaceGuid.PcdUsbRetimerControllerMask|0
 
 [PcdsFeatureFlag.common]
   gSpacemitTokenSpaceGuid.PcdEscEnterBootMenu|FALSE
 
 [PcdsFixedAtBuild.common]
+  #  Indicates default boot priority in array.
+  #  0x0    - UEFI HDD Boot Device Groups.
+  #  0x1    - UEFI CDROM/DVDROM Boot Device Groups.
+  #  0x2    - UEFI PXE Boot Device Groups.
+  #  0x3    - UEFI Usb Boot Device Groups.
+  #  0x4    - UEFI Other Boot Device Groups.
+  #  Others - Reserved.
+  # @Prompt Indicates default boot priority in array.
+  gSpacemitTokenSpaceGuid.PcdDefaultBootPriority|{0x0, 0x1, 0x2, 0x3, 0x4}
+
   # Definition of RISC-V Hart
   gUefiRiscVPlatformPkgTokenSpaceGuid.PcdHartCount|16
   gUefiRiscVPlatformPkgTokenSpaceGuid.PcdBootHartId|0
+
+  # Fallback ProductName for TlvEeprom when the TLV EEPROM has no
+  # product_name field (used by SetProductNameToEnvVar).
+  gSpacemitTokenSpaceGuid.PcdDefaultProductName|"k3-pico-itx"
+
+  #
+  # Whether to report ACPI tables to OS by default (initial value of the
+  # AcpiConfigNvData preference, used when the variable is first created).
+  #   TRUE:   Report ACPI tables to OS
+  #   FALSE:  Report Device Tree to OS
+  #
+  gSpacemitTokenSpaceGuid.PcdAcpiPrefDefault|FALSE
 
 !if $(PERFORMANCE_ENABLE)
   gEfiMdePkgTokenSpaceGuid.PcdPerformanceLibraryPropertyMask|1
@@ -268,6 +248,9 @@
   gSpacemitK3TokenSpaceGuid.PcdSpacemitAPMURegBase|0xd4282800
   gSpacemitK3TokenSpaceGuid.PcdSpacemitAPBSpareRegBase|0xd4090000
   gSpacemitK3TokenSpaceGuid.PcdSpacemitAPBClockRegBase|0xd4015000
+  gSpacemitK3TokenSpaceGuid.PcdSpacemitAPB2ClockRegBase|0xf0610000
+  gSpacemitK3TokenSpaceGuid.PcdSpacemitRcpuSysctrlRegBase|0xC0880000
+  gSpacemitK3TokenSpaceGuid.PcdSpacemitRcpuI2sctrlRegBase|0xC0882000
   gSpacemitK3TokenSpaceGuid.PcdSpacemitMFPRRegBase|0xd401e000
   gSpacemitK3TokenSpaceGuid.PcdSpacemitApbcAsfarRegBase|0xd4015050
   gSpacemitK3TokenSpaceGuid.PcdSpacemitCIURegBase|0xd4282c00
@@ -297,7 +280,6 @@
   gSpacemitK3TokenSpaceGuid.PcdUfsPhyMngBase|0x1b00
   gSpacemitK3TokenSpaceGuid.PcdUfsAtopBase|0x1c00
   gSpacemitK3TokenSpaceGuid.PcdUfsRefClkFreq|0
-
   # eFuse bank
   gSpacemitK3TokenSpaceGuid.PcdSpacemitEfuseBankBase|0xF0702800
 
@@ -351,7 +333,7 @@
   gSpacemitK3TokenSpaceGuid.PcdUsbHostControllers.Controller[0].UtmiPhyBase|0xcad20000
   gSpacemitK3TokenSpaceGuid.PcdUsbHostControllers.Controller[0].PipePhyBase|0xcad30000
   gSpacemitK3TokenSpaceGuid.PcdUsbHostControllers.Controller[0].PipePhy1Base|0xcad40000
-  gSpacemitK3TokenSpaceGuid.PcdUsbHostControllers.Controller[0].HsForceDisableU3Phy|TRUE
+  gSpacemitK3TokenSpaceGuid.PcdUsbHostControllers.Controller[0].HsForceDisableU3Phy|FALSE
   # Controller[1]: USB3.0 Host Port B
   gSpacemitK3TokenSpaceGuid.PcdUsbHostControllers.Controller[1].MaxSpeed|3
   gSpacemitK3TokenSpaceGuid.PcdUsbHostControllers.Controller[1].ClockResetName|"USB3_PORTB"
@@ -390,8 +372,13 @@
   gSpacemitTokenSpaceGuid.PcdSTQspiControllerId|0
 
   # I2C controller configuration
-  # i2c1/i2c2 enabled, eeprom@0x50 on i2c2
-  gSpacemitTokenSpaceGuid.PcdI2cControllerConfigs.Num|3
+  # Data[0]: i2c1 (FUSB301 on Pico-ITX)
+  # Data[1]: i2c2 (EEPROM)
+  # Data[2]: i2c6 (CTF2301)
+  # Data[3]: i2c0 (FUSB301 on COM260)
+  # Data[4]: i2c3 (ES8326 codec)
+  # Per-SKU selection via PcdI2cConfigEnableMask (Dynamic, by array index)
+  gSpacemitTokenSpaceGuid.PcdI2cControllerConfigs.Num|5
   gSpacemitTokenSpaceGuid.PcdI2cControllerConfigs.Data[0].ControllerId|1
   gSpacemitTokenSpaceGuid.PcdI2cControllerConfigs.Data[0].BaseAddress|0xd4011000
   gSpacemitTokenSpaceGuid.PcdI2cControllerConfigs.Data[0].ClockRate|100000
@@ -404,9 +391,21 @@
   gSpacemitTokenSpaceGuid.PcdI2cControllerConfigs.Data[2].BaseAddress|0xd4018800
   gSpacemitTokenSpaceGuid.PcdI2cControllerConfigs.Data[2].ClockRate|100000
   gSpacemitTokenSpaceGuid.PcdI2cControllerConfigs.Data[2].Enable|TRUE
+  gSpacemitTokenSpaceGuid.PcdI2cControllerConfigs.Data[3].ControllerId|0
+  gSpacemitTokenSpaceGuid.PcdI2cControllerConfigs.Data[3].BaseAddress|0xd4010800
+  gSpacemitTokenSpaceGuid.PcdI2cControllerConfigs.Data[3].ClockRate|100000
+  gSpacemitTokenSpaceGuid.PcdI2cControllerConfigs.Data[3].Enable|TRUE
+  gSpacemitTokenSpaceGuid.PcdI2cControllerConfigs.Data[4].ControllerId|3
+  gSpacemitTokenSpaceGuid.PcdI2cControllerConfigs.Data[4].BaseAddress|0xf0614000
+  gSpacemitTokenSpaceGuid.PcdI2cControllerConfigs.Data[4].ClockRate|400000
+  gSpacemitTokenSpaceGuid.PcdI2cControllerConfigs.Data[4].Enable|TRUE
 
-  # I2C slave configuration
-  gSpacemitTokenSpaceGuid.PcdI2cSlaveConfig.Num|3
+  # I2C slave configuration (indexed independently; mask bit N selects Slave[N])
+  # Slave[0]: FUSB301 on bus1 (pico-itx)
+  # Slave[1]: EEPROM on bus2
+  # Slave[2]: CTF2301 on bus6
+  # Slave[3]/[4] wiring is supplied by the COM260/EVB board fragments.
+  gSpacemitTokenSpaceGuid.PcdI2cSlaveConfig.Num|5
   gSpacemitTokenSpaceGuid.PcdI2cSlaveConfig.Data[0].BusNumber|1
   gSpacemitTokenSpaceGuid.PcdI2cSlaveConfig.Data[0].SlaveAddress|0x25
   gSpacemitTokenSpaceGuid.PcdI2cSlaveConfig.Data[1].BusNumber|2
@@ -414,8 +413,8 @@
   gSpacemitTokenSpaceGuid.PcdI2cSlaveConfig.Data[2].BusNumber|6
   gSpacemitTokenSpaceGuid.PcdI2cSlaveConfig.Data[2].SlaveAddress|0x4c
 
-  # EEPROM configuration (AT24C02 on i2c2@0x50)
-  gSpacemitTokenSpaceGuid.PcdEepromConfigs.Num|1
+  # EEPROM configurations (AT24C02 on i2c2 for legacy SKUs and i2c6 for EVB)
+  gSpacemitTokenSpaceGuid.PcdEepromConfigs.Num|2
   gSpacemitTokenSpaceGuid.PcdEepromConfigs.Data[0].BusNumber|2
   gSpacemitTokenSpaceGuid.PcdEepromConfigs.Data[0].SlaveAddress|0x50
   gSpacemitTokenSpaceGuid.PcdEepromConfigs.Data[0].AddressWidth|1
@@ -459,10 +458,10 @@
   gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[0].ConfigSize|0x10000000
   gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[0].BusBase|0x0
   gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[0].BusLimit|0xFF
-  # IO Space: Disabled (RISC-V uses MMIO only)
-  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[0].Io.PciBase|0x0
-  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[0].Io.PciSize|0x0
-  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[0].Io.CpuBase|0x0
+  # IO Space: reserve the standard 4-KiB PCI I/O window (DTS ranges).
+  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[0].Io.PciBase|0x10000
+  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[0].Io.PciSize|0x1000
+  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[0].Io.CpuBase|0x10000
   # MMIO Space (32-bit non-prefetchable)
   gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[0].Mem.PciBase|0x10000000
   gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[0].Mem.PciSize|0x70000000
@@ -487,21 +486,21 @@
   # Controller capabilities
   gSpacemitTokenSpaceGuid.PcdDwPcieControllerConfigTable.Data[1].NumLanes|2
   gSpacemitTokenSpaceGuid.PcdDwPcieControllerConfigTable.Data[1].ControllerMode|0
-  gSpacemitTokenSpaceGuid.PcdDwPcieControllerConfigTable.Data[1].CfgShiftModeEnabled|FALSE
+  gSpacemitTokenSpaceGuid.PcdDwPcieControllerConfigTable.Data[1].CfgShiftModeEnabled|TRUE
   # Root Bridge resources
   gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[1].Segment|1
   gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[1].ConfigBase|0x1180000000
-  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[1].ConfigSize|0x10000
+  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[1].ConfigSize|0x10000000
   gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[1].BusBase|0x0
   gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[1].BusLimit|0xFF
-  # IO Space: Disabled (RISC-V uses MMIO only)
-  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[1].Io.PciBase|0x0
-  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[1].Io.PciSize|0x0
-  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[1].Io.CpuBase|0x0
+  # IO Space: reserve the standard 4-KiB PCI I/O window (DTS ranges).
+  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[1].Io.PciBase|0x20000
+  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[1].Io.PciSize|0x1000
+  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[1].Io.CpuBase|0x20000
   # MMIO Space (32-bit non-prefetchable):
-  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[1].Mem.PciBase|0x80110000
-  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[1].Mem.PciSize|0x7FEF0000
-  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[1].Mem.CpuBase|0x1180110000
+  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[1].Mem.PciBase|0x90000000
+  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[1].Mem.PciSize|0x70000000
+  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[1].Mem.CpuBase|0x1190000000
   # MMIO64 Space: Disabled
   gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[1].Mem64.PciBase|0x0
   gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[1].Mem64.PciSize|0x0
@@ -520,18 +519,19 @@
   gSpacemitTokenSpaceGuid.PcdDwPcieControllerConfigTable.Data[2].Reg.AtuSize|0x4000
   gSpacemitTokenSpaceGuid.PcdDwPcieControllerConfigTable.Data[2].NumLanes|2
   gSpacemitTokenSpaceGuid.PcdDwPcieControllerConfigTable.Data[2].ControllerMode|0
-  gSpacemitTokenSpaceGuid.PcdDwPcieControllerConfigTable.Data[2].CfgShiftModeEnabled|FALSE
+  gSpacemitTokenSpaceGuid.PcdDwPcieControllerConfigTable.Data[2].CfgShiftModeEnabled|TRUE
   gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[2].Segment|2
   gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[2].ConfigBase|0x1200000000
-  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[2].ConfigSize|0x10000
+  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[2].ConfigSize|0x10000000
   gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[2].BusBase|0x0
   gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[2].BusLimit|0xFF
-  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[2].Io.PciBase|0x0
-  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[2].Io.PciSize|0x0
-  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[2].Io.CpuBase|0x0
-  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[2].Mem.PciBase|0x00110000
-  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[2].Mem.PciSize|0x7FEF0000
-  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[2].Mem.CpuBase|0x1200110000
+  # Expose bus 0..255 and a 4-KiB PCI I/O window in both boot modes.
+  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[2].Io.PciBase|0x30000
+  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[2].Io.PciSize|0x1000
+  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[2].Io.CpuBase|0x30000
+  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[2].Mem.PciBase|0x10000000
+  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[2].Mem.PciSize|0x70000000
+  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[2].Mem.CpuBase|0x1210000000
   gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[2].Mem64.PciBase|0x0
   gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[2].Mem64.PciSize|0x0
   gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[2].Mem64.CpuBase|0x0
@@ -548,18 +548,18 @@
   gSpacemitTokenSpaceGuid.PcdDwPcieControllerConfigTable.Data[3].Reg.AtuSize|0x4000
   gSpacemitTokenSpaceGuid.PcdDwPcieControllerConfigTable.Data[3].NumLanes|1
   gSpacemitTokenSpaceGuid.PcdDwPcieControllerConfigTable.Data[3].ControllerMode|0
-  gSpacemitTokenSpaceGuid.PcdDwPcieControllerConfigTable.Data[3].CfgShiftModeEnabled|FALSE
+  gSpacemitTokenSpaceGuid.PcdDwPcieControllerConfigTable.Data[3].CfgShiftModeEnabled|TRUE
   gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[3].Segment|3
   gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[3].ConfigBase|0x1280000000
-  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[3].ConfigSize|0x10000
+  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[3].ConfigSize|0x10000000
   gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[3].BusBase|0x0
   gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[3].BusLimit|0xFF
-  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[3].Io.PciBase|0x0
-  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[3].Io.PciSize|0x0
-  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[3].Io.CpuBase|0x0
-  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[3].Mem.PciBase|0x80110000
-  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[3].Mem.PciSize|0x3FEF0000
-  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[3].Mem.CpuBase|0x1280110000
+  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[3].Io.PciBase|0x40000
+  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[3].Io.PciSize|0x1000
+  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[3].Io.CpuBase|0x40000
+  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[3].Mem.PciBase|0x90000000
+  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[3].Mem.PciSize|0x30000000
+  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[3].Mem.CpuBase|0x1290000000
   gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[3].Mem64.PciBase|0x0
   gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[3].Mem64.PciSize|0x0
   gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[3].Mem64.CpuBase|0x0
@@ -576,18 +576,18 @@
   gSpacemitTokenSpaceGuid.PcdDwPcieControllerConfigTable.Data[4].Reg.AtuSize|0x4000
   gSpacemitTokenSpaceGuid.PcdDwPcieControllerConfigTable.Data[4].NumLanes|1
   gSpacemitTokenSpaceGuid.PcdDwPcieControllerConfigTable.Data[4].ControllerMode|0
-  gSpacemitTokenSpaceGuid.PcdDwPcieControllerConfigTable.Data[4].CfgShiftModeEnabled|FALSE
+  gSpacemitTokenSpaceGuid.PcdDwPcieControllerConfigTable.Data[4].CfgShiftModeEnabled|TRUE
   gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[4].Segment|4
   gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[4].ConfigBase|0x12C0000000
-  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[4].ConfigSize|0x10000
+  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[4].ConfigSize|0x10000000
   gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[4].BusBase|0x0
   gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[4].BusLimit|0xFF
-  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[4].Io.PciBase|0x0
-  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[4].Io.PciSize|0x0
-  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[4].Io.CpuBase|0x0
-  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[4].Mem.PciBase|0xC0110000
-  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[4].Mem.PciSize|0x3FEF0000
-  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[4].Mem.CpuBase|0x12C0110000
+  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[4].Io.PciBase|0x50000
+  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[4].Io.PciSize|0x1000
+  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[4].Io.CpuBase|0x50000
+  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[4].Mem.PciBase|0xD0000000
+  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[4].Mem.PciSize|0x30000000
+  gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[4].Mem.CpuBase|0x12D0000000
   gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[4].Mem64.PciBase|0x0
   gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[4].Mem64.PciSize|0x0
   gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable.ArrayData[4].Mem64.CpuBase|0x0
@@ -627,8 +627,6 @@
   gSpacemitK3TokenSpaceGuid.PcdK3PciePortConfigs.Port[0].AppBase|0xD42829F0
   gSpacemitK3TokenSpaceGuid.PcdK3PciePortConfigs.Port[0].PhyAhbBase|0x82900000
   # deb1: spacemit,device-detect = <&gpio 89 0> (active-high)
-  gSpacemitK3TokenSpaceGuid.PcdK3PciePortConfigs.Port[0].DeviceDetectGpio|89
-  gSpacemitK3TokenSpaceGuid.PcdK3PciePortConfigs.Port[0].DeviceDetectActiveLevel|1
   gSpacemitK3TokenSpaceGuid.PcdK3PciePortConfigs.Port[0].NumPhys|2
   gSpacemitK3TokenSpaceGuid.PcdK3PciePortConfigs.Port[0].PhyIndex[0]|0
   gSpacemitK3TokenSpaceGuid.PcdK3PciePortConfigs.Port[0].PhyIndex[1]|1
@@ -636,16 +634,12 @@
   gSpacemitK3TokenSpaceGuid.PcdK3PciePortConfigs.Port[1].PortId|1
   gSpacemitK3TokenSpaceGuid.PcdK3PciePortConfigs.Port[1].AppBase|0xD42829D0
   gSpacemitK3TokenSpaceGuid.PcdK3PciePortConfigs.Port[1].PhyAhbBase|0x82C00000
-  gSpacemitK3TokenSpaceGuid.PcdK3PciePortConfigs.Port[1].DeviceDetectGpio|0
-  gSpacemitK3TokenSpaceGuid.PcdK3PciePortConfigs.Port[1].DeviceDetectActiveLevel|0
   gSpacemitK3TokenSpaceGuid.PcdK3PciePortConfigs.Port[1].NumPhys|1
   gSpacemitK3TokenSpaceGuid.PcdK3PciePortConfigs.Port[1].PhyIndex[0]|1
   # Port C
   gSpacemitK3TokenSpaceGuid.PcdK3PciePortConfigs.Port[2].PortId|2
   gSpacemitK3TokenSpaceGuid.PcdK3PciePortConfigs.Port[2].AppBase|0xD42829C8
   gSpacemitK3TokenSpaceGuid.PcdK3PciePortConfigs.Port[2].PhyAhbBase|0x82D00000
-  gSpacemitK3TokenSpaceGuid.PcdK3PciePortConfigs.Port[2].DeviceDetectGpio|0
-  gSpacemitK3TokenSpaceGuid.PcdK3PciePortConfigs.Port[2].DeviceDetectActiveLevel|0
   gSpacemitK3TokenSpaceGuid.PcdK3PciePortConfigs.Port[2].NumPhys|2
   gSpacemitK3TokenSpaceGuid.PcdK3PciePortConfigs.Port[2].PhyIndex[0]|2
   gSpacemitK3TokenSpaceGuid.PcdK3PciePortConfigs.Port[2].PhyIndex[1]|3
@@ -653,16 +647,12 @@
   gSpacemitK3TokenSpaceGuid.PcdK3PciePortConfigs.Port[3].PortId|3
   gSpacemitK3TokenSpaceGuid.PcdK3PciePortConfigs.Port[3].AppBase|0xD42829E0
   gSpacemitK3TokenSpaceGuid.PcdK3PciePortConfigs.Port[3].PhyAhbBase|0x82A00000
-  gSpacemitK3TokenSpaceGuid.PcdK3PciePortConfigs.Port[3].DeviceDetectGpio|0
-  gSpacemitK3TokenSpaceGuid.PcdK3PciePortConfigs.Port[3].DeviceDetectActiveLevel|0
   gSpacemitK3TokenSpaceGuid.PcdK3PciePortConfigs.Port[3].NumPhys|1
   gSpacemitK3TokenSpaceGuid.PcdK3PciePortConfigs.Port[3].PhyIndex[0]|4
   # Port E
   gSpacemitK3TokenSpaceGuid.PcdK3PciePortConfigs.Port[4].PortId|4
   gSpacemitK3TokenSpaceGuid.PcdK3PciePortConfigs.Port[4].AppBase|0xD42829E8
   gSpacemitK3TokenSpaceGuid.PcdK3PciePortConfigs.Port[4].PhyAhbBase|0x82B00000
-  gSpacemitK3TokenSpaceGuid.PcdK3PciePortConfigs.Port[4].DeviceDetectGpio|0
-  gSpacemitK3TokenSpaceGuid.PcdK3PciePortConfigs.Port[4].DeviceDetectActiveLevel|0
   gSpacemitK3TokenSpaceGuid.PcdK3PciePortConfigs.Port[4].NumPhys|1
   gSpacemitK3TokenSpaceGuid.PcdK3PciePortConfigs.Port[4].PhyIndex[0]|5
 
@@ -671,6 +661,9 @@
   # Tx Delaycode configuration
   gSpacemitTokenSpaceGuid.PcdSdCardTxDelayCode|31
 
+  # SDIO configuration
+  gSpacemitTokenSpaceGuid.PcdSdioClockRate|200000000
+
   # EMMC configuration
   gSpacemitTokenSpaceGuid.PcdEmmcClockRate|200000000
 
@@ -678,6 +671,13 @@
   gEfiMdeModulePkgTokenSpaceGuid.PcdAcpiExposedTableVersions|0x20
   # definition of X100
   gSpacemitK3TokenSpaceGuid.PcdX100HartCount|0x8
+  gSpacemitK3TokenSpaceGuid.PcdX100ClusterCount|0x2
+  gSpacemitK3TokenSpaceGuid.PcdEspiAcpiNativeHandoffEnable|TRUE
+  # definition of A100
+!if $(ACPI_A100_ENABLE) == TRUE
+  gSpacemitK3TokenSpaceGuid.PcdA100HartCount|0x8
+  gSpacemitK3TokenSpaceGuid.PcdA100ClusterCount|0x2
+!endif # ACPI_A100_ENABLE
 
 !endif # ACPI_ENABLE
 
@@ -685,12 +685,55 @@
   # SKU selection (must run before any SKU-sensitive driver)
   Silicon/Spacemit/K3/Drivers/SkuSelectDxe/SkuSelectDxe.inf
 
+  # Boot Option manage
+  Silicon/Spacemit/Drivers/PlatformBootManagerDxe/PlatformBootManagerDxe.inf
+
   # RPMI Voltage
   Silicon/Spacemit/Drivers/RiscvSbiMpxyRpmiVoltageDxe/RiscvSbiMpxyRpmiVoltageDxe.inf
 
   # system hardware module
   Silicon/Spacemit/K3/Drivers/ClockDxe/ClockDxe.inf
   Silicon/Spacemit/K3/Drivers/PinCtrlDxe/PinCtrlDxe.inf
+  Silicon/Spacemit/K3/Drivers/I2sDxe/I2sDxe.inf
+!if $(ESPI_EC_ENABLE) == TRUE
+  Silicon/Spacemit/K3/Drivers/EspiDxe/EspiDxe.inf
+  Silicon/Spacemit/K3/Drivers/EcHostDxe/EcHostDxe.inf
+  Silicon/Spacemit/K3/Drivers/EcI2cDxe/EcI2cDxe.inf
+  Silicon/Spacemit/Drivers/Rt7451Dxe/Rt7451Dxe.inf
+!if $(EC_FMP_ENABLE) == TRUE
+  FmpDevicePkg/FmpDxe/FmpDxe.inf {
+    <Defines>
+      FILE_GUID = $(EC_FMP_FILE_GUID)
+    <PcdsFixedAtBuild>
+      gFmpDevicePkgTokenSpaceGuid.PcdFmpDeviceImageIdName|L"SpacemiT K3 EC"
+      gFmpDevicePkgTokenSpaceGuid.PcdFmpDeviceBuildTimeLowestSupportedVersion|0
+      gSpacemitK3TokenSpaceGuid.PcdEcFmpMaintenanceEnable|$(EC_FMP_MAINTENANCE_ENABLE)
+      gSpacemitK3TokenSpaceGuid.PcdEcFmpMaintenancePowerApproved|$(EC_FMP_POWER_APPROVED)
+      # Leave Shell maintenance available; close this provider at EBS with no I/O.
+      gFmpDevicePkgTokenSpaceGuid.PcdFmpDeviceLockEventGuid|{GUID("27abf055-b1b8-4c26-8048-748f37baa2df")}
+      !include $(EC_FMP_CERT_INCLUDE)
+    <LibraryClasses>
+      FmpDeviceLib|Silicon/Spacemit/K3/Library/EcFmpDeviceLib/EcFmpDeviceLib.inf
+      CapsuleUpdatePolicyLib|Silicon/Spacemit/K3/Library/EcCapsuleUpdatePolicyLib/EcCapsuleUpdatePolicyLib.inf
+      FmpPayloadHeaderLib|FmpDevicePkg/Library/FmpPayloadHeaderLibV1/FmpPayloadHeaderLibV1.inf
+      FmpAuthenticationLib|SecurityPkg/Library/FmpAuthenticationLibPkcs7/FmpAuthenticationLibPkcs7.inf
+      FmpDependencyLib|FmpDevicePkg/Library/FmpDependencyLib/FmpDependencyLib.inf
+      FmpDependencyCheckLib|FmpDevicePkg/Library/FmpDependencyCheckLibNull/FmpDependencyCheckLibNull.inf
+      FmpDependencyDeviceLib|FmpDevicePkg/Library/FmpDependencyDeviceLibNull/FmpDependencyDeviceLibNull.inf
+  }
+!endif
+!if $(ACPI_ENABLE) == TRUE
+  Silicon/Spacemit/K3/Drivers/EcAcpiDxe/EcAcpiDxe.inf {
+    <LibraryClasses>
+      NULL|EmbeddedPkg/Library/PlatformHasAcpiLib/PlatformHasAcpiLib.inf
+  }
+!endif
+  Silicon/Spacemit/Drivers/EspiSioDxe/EspiSioDxe.inf
+  MdeModulePkg/Bus/Isa/Ps2KeyboardDxe/Ps2KeyboardDxe.inf {
+    <LibraryClasses>
+      IoLib|Silicon/Spacemit/K3/Library/EspiIoLib/EspiIoLib.inf
+  }
+!endif
 
   #
   # Firmware Volume Block service
@@ -714,17 +757,27 @@
   # CTF2301 FAN (I2C)
   Silicon/Spacemit/K3/Drivers/Ctf2301Dxe/Ctf2301Dxe.inf
 
+  # FUSB301 Type-C (I2C)
+  Silicon/Spacemit/Drivers/Fusb301Dxe/Fusb301Dxe.inf
+
   # platform info
   Silicon/Spacemit/K3/Drivers/PlatformInfoDxe/PlatformInfoDxe.inf
-
-  # SMBIOS Type 1/2/3 TLV override (depends on platform info)
-  Silicon/Spacemit/K3/Drivers/Smbios/SmbiosTlvOverrideDxe/SmbiosTlvOverrideDxe.inf
 
   # Fix up DTB compatible for COM260 (needs SKU + platform info)
   Silicon/Spacemit/K3/Drivers/CompatibleFixupDxe/CompatibleFixupDxe.inf
 
   # eFuse read protocol
   Silicon/Spacemit/K3/Drivers/EfuseDxe/EfuseDxe.inf
+
+  #
+  # SMBIOS Support
+  #
+  # SMBIOS Type 1/2/3 TLV override (depends on platform info)
+  Silicon/Spacemit/K3/Drivers/Smbios/SmbiosTlvOverrideDxe/SmbiosTlvOverrideDxe.inf
+  Silicon/Spacemit/K3/Drivers/Smbios/ProcessorSubClassDxe/ProcessorSubClassDxe.inf
+  Silicon/Spacemit/K3/Drivers/Smbios/MemorySubClassDxe/MemorySubClassDxe.inf
+  Silicon/Spacemit/K3/Drivers/Smbios/SystemSlotsDxe/SystemSlotsDxe.inf
+  Silicon/Spacemit/K3/Drivers/Smbios/PortConnectorInformationDxe/PortConnectorInformationDxe.inf
 
   #
   # Spinor flash support
@@ -765,6 +818,7 @@
   Silicon/Spacemit/Drivers/PciCpuIo2Dxe/PciCpuIo2Dxe.inf
   Silicon/Spacemit/Override/MdeModulePkg/Bus/Pci/PciHostBridgeDxe/PciHostBridgeDxe.inf {
     <LibraryClasses>
+      NULL|Silicon/Spacemit/K3/Library/K3SkuSelectDoneLib/K3SkuSelectDoneLib.inf
       NULL|Silicon/Spacemit/K3/Library/K3PcieHostBridgeLib/K3PcieHostBridgeLib.inf
   }
   Silicon/Spacemit/Override/MdeModulePkg/Bus/Pci/PciBusDxe/PciBusDxe.inf
@@ -813,6 +867,9 @@
       NULL|Silicon/Spacemit/Applications/I2cTool/I2cCmd.inf
       NULL|Silicon/Spacemit/Applications/EepromTool/EepromCmd.inf
       NULL|Silicon/Spacemit/Applications/TlvTool/TlvCmd.inf
+!if $(ESPI_EC_ENABLE) == TRUE && $(ESPI_DIAGNOSTICS_ENABLE) == TRUE
+      NULL|Silicon/Spacemit/Applications/EspiTool/EspiCmd.inf
+!endif
 #!if $(NETWORK_IP6_ENABLE) == TRUE
       NULL|ShellPkg/Library/UefiShellNetwork2CommandsLib/UefiShellNetwork2CommandsLib.inf
 #!endif
@@ -825,6 +882,12 @@
       gEfiShellPkgTokenSpaceGuid.PcdShellLibAutoInitialize|FALSE
       gEfiMdePkgTokenSpaceGuid.PcdUefiLibMaxPrintBufferSize|8000
   }
+
+  # GPU support
+  Silicon/Spacemit/K3/Drivers/GpuInitDxe/GpuInitDxe.inf
+
+  # VPU support
+  Silicon/Spacemit/K3/Drivers/VpuInitDxe/VpuInitDxe.inf
 
   #
   # Performance Application
@@ -846,19 +909,53 @@
   }
 
   #
-  # ACPI support
+  # ACPI support.  Both the ACPI and Device Tree producers are compiled in;
+  # dispatch is gated at runtime by AcpiConfigDxe
+  # (gEdkiiPlatformHasAcpiGuid / gEdkiiPlatformHasDeviceTreeGuid).
   #
 !if $(ACPI_ENABLE) == TRUE
-  #
-  # ACPI
-  #
   # Produce gEfiAcpiTableProtocolGuid and gEfiAcpiSdtProtocolGuid
-  MdeModulePkg/Universal/Acpi/AcpiTableDxe/AcpiTableDxe.inf
-  # Find ACPI tables and intall to ACPI-memory
-  MdeModulePkg/Universal/Acpi/AcpiPlatformDxe/AcpiPlatformDxe.inf
-  # ACPI tables
-  Platform/Spacemit/K3/AcpiTables/K3AcpiTables.inf
-!else # ACPI_ENABLE
+  MdeModulePkg/Universal/Acpi/AcpiTableDxe/AcpiTableDxe.inf {
+    <LibraryClasses>
+      NULL|EmbeddedPkg/Library/PlatformHasAcpiLib/PlatformHasAcpiLib.inf
+  }
+
+  Silicon/Spacemit/Drivers/AcpiFactoryDxe/AcpiFactoryDxe.inf {
+    <LibraryClasses>
+      NULL|Silicon/Spacemit/K3/Library/K3SkuSelectDoneLib/K3SkuSelectDoneLib.inf
+      NULL|Silicon/Spacemit/Library/AcpiWorker/AcpiTablesFromFvLib/AcpiTablesFromFvLib.inf
+      NULL|Silicon/Spacemit/K3/Library/AcpiWorker/K3AcpiDsdtPcieStatusLib/K3AcpiDsdtPcieStatusLib.inf
+      NULL|Silicon/Spacemit/K3/Library/AcpiWorker/K3AcpiDsdtMmcStatusLib/K3AcpiDsdtMmcStatusLib.inf
+!if $(ESPI_EC_ENABLE) == TRUE
+      # Keep this last: it removes the complete eSPI subtree after workers
+      # that re-serialize the DSDT have finished their updates.
+      NULL|Silicon/Spacemit/K3/Library/AcpiWorker/K3AcpiDsdtEspiGateLib/K3AcpiDsdtEspiGateLib.inf
+!endif
+      NULL|Silicon/Spacemit/K3/Library/AcpiWorker/K3AcpiDsdtGmacMacLib/K3AcpiDsdtGmacMacLib.inf
+  }
+  Platform/Spacemit/K3/AcpiTables/Common/K3AcpiTablesCommon.inf
+  Platform/Spacemit/K3/AcpiTables/PicoItx/K3AcpiTablesPicoItx.inf {
+!if $(ESPI_EC_ENABLE) == TRUE
+    <BuildOptions>
+      GCC:*_*_*_ASLPP_FLAGS = -DESPI_EC_ENABLE=1
+!endif
+  }
+  Platform/Spacemit/K3/AcpiTables/COM260/K3AcpiTablesCOM260.inf
+  Platform/Spacemit/K3/AcpiTables/FML13V05/K3AcpiTablesFML13V05.inf {
+!if $(ESPI_EC_ENABLE) == TRUE
+    <BuildOptions>
+      GCC:*_*_*_ASLPP_FLAGS = -DESPI_EC_ENABLE=1
+!endif
+  }
+  Platform/Spacemit/K3/AcpiTables/EVB/K3AcpiTablesEVB.inf
+  Platform/Spacemit/K3/AcpiTables/AIBOOK/K3AcpiTablesAIBOOK.inf {
+!if $(ESPI_EC_ENABLE) == TRUE
+    <BuildOptions>
+      GCC:*_*_*_ASLPP_FLAGS = -DESPI_EC_ENABLE=1
+!endif
+  }
+!endif
+
   Silicon/RISC-V/ProcessorPkg/Universal/FdtDxe/FdtDxe.inf {
     <LibraryClasses>
       RiscVCpuLib|Silicon/RISC-V/ProcessorPkg/Library/RiscVCpuLib/RiscVCpuLib.inf
@@ -870,8 +967,11 @@
       #   in https://github.com/tianocore/edk2/pull/10968.
       #
       FdtLib|EmbeddedPkg/Library/FdtLib/FdtLib.inf
+      NULL|Silicon/Spacemit/Library/PlatformHasDeviceTreeLib/PlatformHasDeviceTreeLib.inf
   }
-!endif # ACPI_ENABLE
+
+  Silicon/Spacemit/K3/Drivers/PlatformConfigDxe/PlatformConfigDxe.inf
+  Silicon/Spacemit/K3/Drivers/AcpiConfigDxe/AcpiConfigDxe.inf
 
   # Device tree for K3
   Platform/Spacemit/K3/DeviceTree/K3DeviceTree.inf
@@ -900,6 +1000,7 @@
       # Add a dependency on gSpacemitSystemFirmwareDescriptorReadyProtocolGuid
       NULL|Silicon/Spacemit/Library/SystemFirmwareDescriptorReadyLib/SystemFirmwareDescriptorReadyLib.inf
   }
+  MdeModulePkg/Universal/EsrtFmpDxe/EsrtFmpDxe.inf
   MdeModulePkg/Universal/EsrtDxe/EsrtDxe.inf
   SignedCapsulePkg/Universal/SystemFirmwareUpdate/SystemFirmwareUpdateDxe.inf
 !endif

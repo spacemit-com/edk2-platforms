@@ -9,6 +9,7 @@
 #ifndef USB_CLOCKRESETLIB_H_
 #define USB_CLOCKRESETLIB_H_
 
+#include <Library/UefiBootServicesTableLib.h>
 #include <Library/DebugLib.h>
 #include <Library/IoLib.h>
 #include <Protocol/ClockCtrl.h>
@@ -56,6 +57,12 @@ ClockEnableAndResetDeassert (
     return Status;
   }
 
+  mClockCtrlProtocol->SetClockState (
+                                    mClockCtrlProtocol,
+                                    Name,
+                                    DISABLE_CLOCK
+                                    );
+  gBS->Stall (20);
   mClockCtrlProtocol->SetClockState (
                                      mClockCtrlProtocol,
                                      Name,

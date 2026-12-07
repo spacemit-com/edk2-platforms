@@ -1339,11 +1339,11 @@ RootBridgeIoMap (
   OUT    VOID                                       **Mapping
   )
 {
-  EFI_STATUS                Status;
-  PCI_ROOT_BRIDGE_INSTANCE  *RootBridge;
-  EFI_PHYSICAL_ADDRESS      PhysicalAddress;
-  MAP_INFO                  *MapInfo;
-  EFI_GCD_MEMORY_SPACE_DESCRIPTOR GcdDescriptor;
+  EFI_STATUS                       Status;
+  PCI_ROOT_BRIDGE_INSTANCE         *RootBridge;
+  EFI_PHYSICAL_ADDRESS             PhysicalAddress;
+  MAP_INFO                         *MapInfo;
+  EFI_GCD_MEMORY_SPACE_DESCRIPTOR  GcdDescriptor;
 
   if ((HostAddress == NULL) || (NumberOfBytes == NULL) || (DeviceAddress == NULL) ||
       (Mapping == NULL))
@@ -1382,8 +1382,7 @@ RootBridgeIoMap (
   }
 
   PhysicalAddress = (EFI_PHYSICAL_ADDRESS)(UINTN)HostAddress;
-  if (TRUE)
-  {
+  if (TRUE) {
     //
     // If the root bridge or the device cannot handle performing DMA above
     // 4GB but any part of the DMA transfer being mapped is above 4GB, then
@@ -1421,9 +1420,10 @@ RootBridgeIoMap (
     MapInfo->HostAddress       = PhysicalAddress;
     MapInfo->MappedHostAddress = PhysicalAddress;
 
-	// NO need to rellocate buffer for EfiPciOperationBusMasterCommonBuffer
-	if ((EfiPciOperationBusMasterCommonBuffer != Operation)
-        && (EfiPciOperationBusMasterCommonBuffer64 != Operation)) {
+    // NO need to rellocate buffer for EfiPciOperationBusMasterCommonBuffer
+    if (  (EfiPciOperationBusMasterCommonBuffer != Operation)
+       && (EfiPciOperationBusMasterCommonBuffer64 != Operation))
+    {
       //
       // Allocate a buffer below 4GB to map the transfer to.
       //
@@ -1441,9 +1441,9 @@ RootBridgeIoMap (
     }
 
     Status = gDS->GetMemorySpaceDescriptor (
-      MapInfo->MappedHostAddress,
-      &GcdDescriptor
-      );
+                    MapInfo->MappedHostAddress,
+                    &GcdDescriptor
+                    );
     if (EFI_ERROR (Status)) {
       return Status;
     }
@@ -1452,15 +1452,34 @@ RootBridgeIoMap (
     DEBUG ((
       DEBUG_VERBOSE,
       "Config PCI memory region [0x%Lx+0x%Lx] from 0x%x to uncache attributes\n",
-      MapInfo->MappedHostAddress, MapInfo->NumberOfPages * EFI_PAGE_SIZE, MapInfo->Attributes
-    ));
-    mCpu->FlushDataCache (mCpu, MapInfo->MappedHostAddress, MapInfo->NumberOfPages * EFI_PAGE_SIZE, EfiCpuFlushTypeInvalidate);
-    Status = mCpu->SetMemoryAttributes (mCpu, MapInfo->MappedHostAddress, MapInfo->NumberOfPages * EFI_PAGE_SIZE, EFI_MEMORY_UC);
+      MapInfo->MappedHostAddress,
+      MapInfo->NumberOfPages * EFI_PAGE_SIZE,
+      MapInfo->Attributes
+      ));
+
+    mCpu->FlushDataCache (
+            mCpu,
+            MapInfo->MappedHostAddress,
+            MapInfo->NumberOfPages * EFI_PAGE_SIZE,
+            EfiCpuFlushTypeInvalidate
+            );
+
+    Status = mCpu->SetMemoryAttributes (
+                     mCpu,
+                     MapInfo->MappedHostAddress,
+                     MapInfo->NumberOfPages * EFI_PAGE_SIZE,
+                     EFI_MEMORY_WC
+                     );
+
     DEBUG ((
       DEBUG_VERBOSE,
       "%a, %d, %r: Set memory space uncached attributes for region [0x%Lx+0x%Lx]\n",
-      __func__, __LINE__, Status, MapInfo->MappedHostAddress, MapInfo->NumberOfPages * EFI_PAGE_SIZE
-    ));
+      __func__,
+      __LINE__,
+      Status,
+      MapInfo->MappedHostAddress,
+      MapInfo->NumberOfPages * EFI_PAGE_SIZE
+      ));
 
     //
     // If this is a read operation from the Bus Master's point of view,
@@ -1587,20 +1606,39 @@ RootBridgeIoUnmap (
   DEBUG ((
     DEBUG_VERBOSE,
     "Restore PCI memory region [0x%Lx+0x%Lx] from uncache to 0x%x attributes\n",
-    MapInfo->MappedHostAddress, MapInfo->NumberOfPages * EFI_PAGE_SIZE, MapInfo->Attributes
-  ));
-  Status = mCpu->SetMemoryAttributes (mCpu, MapInfo->MappedHostAddress, MapInfo->NumberOfPages * EFI_PAGE_SIZE, MapInfo->Attributes);
+    MapInfo->MappedHostAddress,
+    MapInfo->NumberOfPages * EFI_PAGE_SIZE,
+    MapInfo->Attributes
+    ));
+
+  Status = mCpu->SetMemoryAttributes (
+                   mCpu,
+                   MapInfo->MappedHostAddress,
+                   MapInfo->NumberOfPages * EFI_PAGE_SIZE,
+                   MapInfo->Attributes
+                   );
+
   DEBUG ((
     DEBUG_VERBOSE,
     "%a: %d, %r, Reset memory space attribute for region [0x%Lx+0x%Lx]\n",
-    __func__, __LINE__, Status, MapInfo->MappedHostAddress, MapInfo->NumberOfPages * EFI_PAGE_SIZE
-  ));
+    __func__,
+    __LINE__,
+    Status,
+    MapInfo->MappedHostAddress,
+    MapInfo->NumberOfPages * EFI_PAGE_SIZE
+    ));
 
-  mCpu->FlushDataCache (mCpu, MapInfo->MappedHostAddress, MapInfo->NumberOfPages * EFI_PAGE_SIZE, EfiCpuFlushTypeInvalidate);
+  mCpu->FlushDataCache (
+          mCpu,
+          MapInfo->MappedHostAddress,
+          MapInfo->NumberOfPages * EFI_PAGE_SIZE,
+          EfiCpuFlushTypeInvalidate
+          );
 
   // NO need to free buffer for EfiPciOperationBusMasterCommonBuffer
-  if ((EfiPciOperationBusMasterCommonBuffer != MapInfo->Operation)
-       && (EfiPciOperationBusMasterCommonBuffer64 != MapInfo->Operation)) {
+  if (  (EfiPciOperationBusMasterCommonBuffer != MapInfo->Operation)
+     && (EfiPciOperationBusMasterCommonBuffer64 != MapInfo->Operation))
+  {
     //
     // Free the mapped buffer and the MAP_INFO structure.
     //

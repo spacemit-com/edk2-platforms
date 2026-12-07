@@ -43,5 +43,8 @@
 [Protocols]
   gSpacemitK3SkuSelectDoneProtocolGuid  ## PRODUCES
 
+[Pcd]
+  gSpacemitK3TokenSpaceGuid.PcdEspiModeEnable
+
 [Depex]
   TRUE

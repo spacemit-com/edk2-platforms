@@ -1,0 +1,53 @@
+## @file
+# EC-backed PI I2C controller.
+# Copyright (c) 2026, SpacemiT Co., Ltd. All rights reserved.
+#
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001B
+  BASE_NAME                      = EcI2cDxe
+  FILE_GUID                      = 62ac8b84-f728-451e-957d-a6c22db847ea
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = EcI2cEntryPoint
+
+[Sources]
+  EcI2cDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  Silicon/Spacemit/SpacemitPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+  DevicePathLib
+  MemoryAllocationLib
+  PcdLib
+  UefiBootServicesTableLib
+  UefiDriverEntryPoint
+  UefiLib
+
+[Protocols]
+  gSpacemitEcHostProtocolGuid ## CONSUMES
+  gEfiDevicePathProtocolGuid ## PRODUCES
+  gEfiI2cMasterProtocolGuid ## PRODUCES
+  gEfiI2cEnumerateProtocolGuid ## PRODUCES
+  gEfiI2cBusConfigurationManagementProtocolGuid ## PRODUCES
+
+[Guids]
+  gSpacemitEcI2cControllerGuid
+  gEfiEventExitBootServicesGuid
+
+[Pcd]
+  gSpacemitTokenSpaceGuid.PcdEcI2cBusNumber
+  gSpacemitTokenSpaceGuid.PcdEcI2cBusFrequency
+  gSpacemitTokenSpaceGuid.PcdEcI2cDeviceGuid
+  gSpacemitTokenSpaceGuid.PcdEcI2cSlaveAddresses
+
+[Depex]
+  gSpacemitEcHostProtocolGuid

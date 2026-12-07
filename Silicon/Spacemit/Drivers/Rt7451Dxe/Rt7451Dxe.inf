@@ -1,0 +1,43 @@
+## @file
+# RT7451 configuration through standard PI I2C I/O.
+# Copyright (c) 2026, SpacemiT Co., Ltd. All rights reserved.
+#
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001B
+  BASE_NAME                      = Rt7451Dxe
+  FILE_GUID                      = 2597887c-947e-4109-99a4-6be673efd8c0
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = Rt7451EntryPoint
+
+[Sources]
+  Rt7451Dxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  Silicon/Spacemit/SpacemitPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+  MemoryAllocationLib
+  TimerLib
+  UefiBootServicesTableLib
+  UefiDriverEntryPoint
+  UefiLib
+
+[Protocols]
+  gSpacemitUsbRetimerProtocolGuid ## PRODUCES
+  gEfiI2cEnumerateProtocolGuid ## CONSUMES
+  gEfiI2cIoProtocolGuid ## CONSUMES
+
+[Guids]
+  gRt7451I2cDeviceGuid
+
+[Depex]
+  TRUE

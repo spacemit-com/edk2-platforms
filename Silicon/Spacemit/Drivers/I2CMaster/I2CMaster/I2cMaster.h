@@ -15,6 +15,7 @@
 #include <Protocol/I2cEnumerate.h>
 #include <Protocol/I2cBusConfigurationManagement.h>
 #include <Protocol/I2cMaster.h>
+#include <Protocol/ClockCtrl.h>
 #include <Protocol/PinCtrl.h>
 
 #include "I2cPcdConfig.h"
@@ -90,6 +91,11 @@ extern EFI_DRIVER_BINDING_PROTOCOL  mI2cMasterDriverBinding;
 #define ISR_OFFSET   0x04/* I2C Status Register */
 #define ISAR_OFFSET  0x08/* I2C Slave Address Register */
 #define IDBR_OFFSET  0x0c/* I2C Data Register */
+#define ILCR_OFFSET  0x10/* I2C Load Count Register */
+
+#define ILCR_STANDARD_LEVEL_MASK  0x000001FFU
+#define ILCR_FAST_LEVEL_MASK      0x0003FE00U
+#define ILCR_FAST_LEVEL_SHIFT     9
 
 // I2C Controller Context Structure
 typedef struct {
@@ -100,11 +106,14 @@ typedef struct {
   UINT32                                           ClockRate;
   UINT8                                            ControllerId;
   INTN                                             Bus;
+  SILICON_CLOCKCTRL_PROTOCOL                       *ClockCtrlProtocol;
   SILICON_PINCTRL_PROTOCOL                         *PinCtrlProtocol;
   EFI_I2C_MASTER_PROTOCOL                          I2cMaster;
   EFI_I2C_ENUMERATE_PROTOCOL                       I2cEnumerate;
   EFI_I2C_BUS_CONFIGURATION_MANAGEMENT_PROTOCOL    I2cBusConfig;
+  UINT32                                           FunctionalClockRate;
   UINTN                                            CurrentConfiguration;
+  BOOLEAN                                          ClockStateApplied;
   BOOLEAN                                          PinctrlControllerRegistered;
   BOOLEAN                                          PinctrlStateApplied;
   BOOLEAN                                          PinctrlStateUnavailable;

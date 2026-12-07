@@ -1,0 +1,39 @@
+## @file
+#  ACPI worker: Fix up PCIe objects in DSDT
+#
+#  Copyright (c) 2025, SpacemiT Co., Ltd. All rights reserved.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+
+[Defines]
+  INF_VERSION                     = 0x0001001b
+  BASE_NAME                       = AcpiDsdtPcieLib
+  FILE_GUID                       = 541DCF03-82D5-4EF2-A8A4-13773D9A975B
+  MODULE_TYPE                     = DXE_DRIVER
+  VERSION_STRING                  = 1.0
+  LIBRARY_CLASS                   = NULL|DXE_DRIVER
+  CONSTRUCTOR                     = AcpiDsdtPcieLibConstructor
+  DESTRUCTOR                      = AcpiDsdtPcieLibDestructor
+
+[Sources]
+  AcpiDsdtPcieLib.c
+  Fdt.c
+  Aml.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  DynamicTablesPkg/DynamicTablesPkg.dec
+  Silicon/Spacemit/SpacemitPkg.dec
+
+[LibraryClasses]
+  AcpiWorkerLib
+  AmlLib
+  DebugLib
+  FdtLib
+  MemoryAllocationLib
+
+[Pcd]
+  gSpacemitTokenSpaceGuid.PcdAcpiWorkerTemplateObjectsPci
+  gSpacemitTokenSpaceGuid.PcdAcpiPciPreserveBootConfig

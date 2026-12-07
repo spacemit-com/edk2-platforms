@@ -1,0 +1,39 @@
+## @file
+#  ACPI worker: get ACPI tables from Firmware Volume
+#
+#  Copyright (c) 2025, SpacemiT Co., Ltd. All rights reserved.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+
+[Defines]
+  INF_VERSION                     = 0x0001001b
+  BASE_NAME                       = AcpiTablesFromFvLib
+  FILE_GUID                       = AB7184AD-A5D1-400C-850E-4C3309D422F2
+  MODULE_TYPE                     = DXE_DRIVER
+  VERSION_STRING                  = 1.0
+  LIBRARY_CLASS                   = NULL|DXE_DRIVER
+  CONSTRUCTOR                     = AcpiTablesFromFvLibConstructor
+  DESTRUCTOR                      = AcpiTablesFromFvLibDestructor
+
+[Sources]
+  AcpiTablesFromFvLib.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  Silicon/Spacemit/SpacemitPkg.dec
+
+[LibraryClasses]
+  AcpiWorkerLib
+  BaseLib
+  DebugLib
+  MemoryAllocationLib
+  PcdLib
+  UefiBootServicesTableLib
+
+[Protocols]
+  gEfiFirmwareVolume2ProtocolGuid           ## CONSUMES
+
+[Pcd]
+  gSpacemitTokenSpaceGuid.PcdAcpiWorkerTableFiles

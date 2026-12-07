@@ -1,0 +1,39 @@
+## @file
+#  ACPI tables common to all K3 board SKUs (FADT, SPCR, PPTT, RHCT, MADT).
+#
+#  Copyright (c) 2026, SpacemiT Co., Ltd. All rights reserved.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001B
+  BASE_NAME                      = K3AcpiTablesCommon
+  FILE_GUID                      = 257845e6-af41-4ed4-901c-24351595dbe3
+  MODULE_TYPE                    = USER_DEFINED
+  VERSION_STRING                 = 1.0
+
+[Sources]
+  Fadt.aslc
+  Spcr.aslc
+  Pptt.aslc
+  Rhct.aslc
+  Madt.aslc
+  Csrt.aslc
+
+[Packages]
+  MdePkg/MdePkg.dec
+  EmbeddedPkg/EmbeddedPkg.dec
+  Platform/RISC-V/PlatformPkg/RiscVPlatformPkg.dec
+  Platform/Spacemit/K3/K3Platform.dec
+  UefiCpuPkg/UefiCpuPkg.dec
+  Silicon/Spacemit/K3/K3.dec
+  Silicon/Spacemit/SpacemitPkg.dec
+
+[Pcd]
+  gUefiRiscVPlatformPkgTokenSpaceGuid.PcdHartCount                 ## CONSUMES
+  gUefiCpuPkgTokenSpaceGuid.PcdCpuCoreCrystalClockFrequency        ## CONSUMES
+  gSpacemitK3TokenSpaceGuid.PcdX100HartCount                       ## CONSUMES
+  gSpacemitK3TokenSpaceGuid.PcdX100ClusterCount                    ## CONSUMES
+  gSpacemitK3TokenSpaceGuid.PcdA100HartCount                       ## CONSUMES
+  gSpacemitK3TokenSpaceGuid.PcdA100ClusterCount                    ## CONSUMES

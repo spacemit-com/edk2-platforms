@@ -1,0 +1,32 @@
+## @file
+#  Board-specific ACPI tables for COM260 SKU (Mcfg + Dsdt with PCI/USB).
+#
+#  Copyright (c) 2026, SpacemiT Co., Ltd. All rights reserved.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001B
+  BASE_NAME                      = K3AcpiTablesCOM260
+  FILE_GUID                      = 88bf096d-e9c3-4fb0-b1ba-70aceeecbf04
+  MODULE_TYPE                    = USER_DEFINED
+  VERSION_STRING                 = 1.0
+
+[Sources]
+  Mcfg.aslc
+  Dsdt/Dsdt.asl
+
+[Packages]
+  MdePkg/MdePkg.dec
+  EmbeddedPkg/EmbeddedPkg.dec
+  Platform/RISC-V/PlatformPkg/RiscVPlatformPkg.dec
+  Platform/Spacemit/K3/K3Platform.dec
+  UefiCpuPkg/UefiCpuPkg.dec
+  Silicon/Spacemit/K3/K3.dec
+
+[Pcd]
+  gUefiRiscVPlatformPkgTokenSpaceGuid.PcdHartCount
+  gUefiCpuPkgTokenSpaceGuid.PcdCpuCoreCrystalClockFrequency
+  gSpacemitK3TokenSpaceGuid.PcdX100HartCount
+  gSpacemitK3TokenSpaceGuid.PcdA100HartCount

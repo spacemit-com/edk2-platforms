@@ -1,0 +1,40 @@
+## @file
+#  Patch K3 GMAC MAC addresses into the DSDT from the EEPROM TLV range.
+#
+#  Copyright (c) 2026, SpacemiT Co., Ltd. All rights reserved.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001B
+  BASE_NAME                      = K3AcpiDsdtGmacMacLib
+  FILE_GUID                      = e7d562a0-5516-45e6-aaf7-87a67df5bf20
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = NULL|DXE_DRIVER
+  CONSTRUCTOR                    = K3AcpiDsdtGmacMacLibConstructor
+  DESTRUCTOR                     = K3AcpiDsdtGmacMacLibDestructor
+
+[Sources]
+  K3AcpiDsdtGmacMacLib.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  Silicon/Spacemit/SpacemitPkg.dec
+  Silicon/Spacemit/K3/K3.dec
+
+[LibraryClasses]
+  AcpiWorkerLib
+  BaseMemoryLib
+  DebugLib
+  PcdLib
+  UefiBootServicesTableLib
+
+[Protocols]
+  gSpacemitPlatformInfoProtocolGuid              ## CONSUMES
+
+[Pcd]
+  gSpacemitK3TokenSpaceGuid.PcdGmacUseMask       ## CONSUMES
+
+[Depex]
+  gSpacemitPlatformInfoProtocolGuid

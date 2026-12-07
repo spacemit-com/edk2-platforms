@@ -8,6 +8,7 @@
 #include <IndustryStandard/Pci.h>
 #include <Library/BaseLib.h>
 #include <Library/DebugLib.h>
+#include <Library/PcdLib.h>
 #include <Library/PrintLib.h>
 #include <Library/UefiLib.h>
 #include <Library/DevicePathLib.h>
@@ -16,6 +17,7 @@
 #include <Library/MemoryAllocationLib.h>
 #include <Library/BootLogoLib.h>
 #include <Protocol/LoadedImage.h>
+#include <Protocol/UsbRetimer.h>
 #include <Protocol/GraphicsOutput.h>
 #include <Protocol/PciIo.h>
 #include <Protocol/PciRootBridgeIo.h>
@@ -458,7 +460,29 @@ PlatformBootManagerBeforeConsole (
   VOID
   )
 {
+  EFI_STATUS  Status;
+  EFI_HANDLE  *Handles;
+  UINTN       NoHandles;
+  SPACEMIT_USB_RETIMER_PROTOCOL  *Retimer;
+
   DEBUG ((DEBUG_INFO, "PlatformBootManagerBeforeConsole\n"));
+
+  if (PcdGet8 (PcdUsbRetimerControllerMask) != 0) {
+    // Connect the retimer's I2C bus at TPL_APPLICATION, before USB's
+    // EndOfDxe callback. Dispatch order alone cannot order device binding.
+    Status = gBS->LocateProtocol (
+                    &gSpacemitUsbRetimerProtocolGuid,
+                    NULL,
+                    (VOID **)&Retimer
+                    );
+    if (!EFI_ERROR (Status)) {
+      Status = Retimer->Prepare (Retimer);
+    }
+
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "USB retimer preparation failed: %r\n", Status));
+    }
+  }
 
   //
   // Signal EndOfDxe PI Event
@@ -494,11 +518,45 @@ PlatformBootManagerBeforeConsole (
   EfiBootManagerUpdateConsoleVariable(ConIn, (EFI_DEVICE_PATH_PROTOCOL *)&mUsbKeyboard, NULL);
 
   //
-  // Add the hardcoded serial console device path to ConIn, ConOut, ErrOut.
+  // Add the hardcoded serial console device path to ConIn. Serial is always
+  // used for input.
   //
   EfiBootManagerUpdateConsoleVariable(ConIn, (EFI_DEVICE_PATH_PROTOCOL *)&mSerialConsoleDevicePath, NULL);
-  EfiBootManagerUpdateConsoleVariable(ConOut, (EFI_DEVICE_PATH_PROTOCOL *)&mSerialConsoleDevicePath, NULL);
-  EfiBootManagerUpdateConsoleVariable(ErrOut, (EFI_DEVICE_PATH_PROTOCOL *)&mSerialConsoleDevicePath, NULL);
+
+  //
+  // For output, prefer the display: only fall back to the serial console when
+  // no display is connected (i.e. no GOP handle, as LcdGraphicsOutputDxe does
+  // not install GOP when no screen is detected). This keeps text from being
+  // mirrored to both the GOP and the serial console at the same time.
+  //
+  Status = gBS->LocateHandleBuffer (
+                  ByProtocol,
+                  &gEfiGraphicsOutputProtocolGuid,
+                  NULL,
+                  &NoHandles,
+                  &Handles
+                  );
+  if (EFI_ERROR (Status)) {
+    NoHandles = 0;
+  }
+
+  if (NoHandles == 0) {
+    EfiBootManagerUpdateConsoleVariable (ConOut, (EFI_DEVICE_PATH_PROTOCOL *)&mSerialConsoleDevicePath, NULL);
+    EfiBootManagerUpdateConsoleVariable (ErrOut, (EFI_DEVICE_PATH_PROTOCOL *)&mSerialConsoleDevicePath, NULL);
+  } else {
+    //
+    // A display is connected: drop the serial console from ConOut/ErrOut. The
+    // console variables are non-volatile, so a serial entry written by an
+    // earlier boot survives here and must be removed explicitly - merely
+    // skipping the append above is not enough.
+    //
+    EfiBootManagerUpdateConsoleVariable (ConOut, NULL, (EFI_DEVICE_PATH_PROTOCOL *)&mSerialConsoleDevicePath);
+    EfiBootManagerUpdateConsoleVariable (ErrOut, NULL, (EFI_DEVICE_PATH_PROTOCOL *)&mSerialConsoleDevicePath);
+  }
+
+  if (!EFI_ERROR (Status)) {
+    gBS->FreePool (Handles);
+  }
 
   //
   // Register platform-specific boot options and keyboard shortcuts.

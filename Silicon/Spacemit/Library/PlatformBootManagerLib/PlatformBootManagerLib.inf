@@ -46,7 +46,9 @@
   gSpacemitBdsAfterConsoleEventGroupGuid         ## CONSUMES
 
 [Protocols]
+  gSpacemitUsbRetimerProtocolGuid                 ## CONSUMES
   gEfiLoadedImageProtocolGuid                    ## CONSUMES
 
 [Pcd]
+  gSpacemitTokenSpaceGuid.PcdUsbRetimerControllerMask
   gSpacemitTokenSpaceGuid.PcdEscEnterBootMenu

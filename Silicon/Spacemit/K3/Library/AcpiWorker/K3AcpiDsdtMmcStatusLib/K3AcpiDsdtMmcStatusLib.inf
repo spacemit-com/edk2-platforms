@@ -1,0 +1,44 @@
+## @file
+#  Rewrite the K3 MMC controller _STA methods in the DSDT from the SKU's
+#  PcdSdCardIsEnabled / PcdSdioIsEnabled / PcdEmmcIsEnabled values, so the
+#  ACPI view of each controller always agrees with what the firmware brought up.
+#
+#  Copyright (c) 2026, SpacemiT Co., Ltd. All rights reserved.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001B
+  BASE_NAME                      = K3AcpiDsdtMmcStatusLib
+  FILE_GUID                      = bfbdfa80-c846-4865-a6d3-a2c69539c527
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = NULL|DXE_DRIVER
+  CONSTRUCTOR                    = K3AcpiDsdtMmcStatusLibConstructor
+  DESTRUCTOR                     = K3AcpiDsdtMmcStatusLibDestructor
+
+[Sources]
+  K3AcpiDsdtMmcStatusLib.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  DynamicTablesPkg/DynamicTablesPkg.dec
+  Silicon/Spacemit/SpacemitPkg.dec
+
+[LibraryClasses]
+  AcpiWorkerLib
+  AmlLib
+  DebugLib
+  MemoryAllocationLib
+  PcdLib
+
+[Pcd]
+  gSpacemitTokenSpaceGuid.PcdSdCardIsEnabled
+  gSpacemitTokenSpaceGuid.PcdSdioIsEnabled
+  gSpacemitTokenSpaceGuid.PcdEmmcIsEnabled
+
+#
+# The SKU must already be selected when the PCDs above are read; AcpiFactoryDxe
+# gets that ordering from K3SkuSelectDoneLib, so no Depex is needed here.
+#

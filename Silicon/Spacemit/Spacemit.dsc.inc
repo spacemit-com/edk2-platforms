@@ -139,6 +139,7 @@
   CpuInfoLib|Silicon/Spacemit/Library/CpuInfoLibNull/CpuInfoLibNull.inf
   CpuInfoCustomizedDisplayLib|Silicon/Spacemit/Library/CpuInfoCustomizedDisplayLibNull/CpuInfoCustomizedDisplayLibNull.inf
   GenericBdsLib|Silicon/Spacemit/Library/GenericBdsLib/GenericBdsLib.inf
+  CustomizedRiscVSbiLib|Silicon/Spacemit/Library/CustomizedRiscVSbiLib/CustomizedRiscVSbiLib.inf
 
 [LibraryClasses.common.SEC]
   MemoryAllocationLib|EmbeddedPkg/Library/PrePiMemoryAllocationLib/PrePiMemoryAllocationLib.inf
@@ -317,7 +318,7 @@
   gEfiMdeModulePkgTokenSpaceGuid.PcdEmuVariableNvModeEnable|FALSE
 !endif
 
-  gEfiMdeModulePkgTokenSpaceGuid.PcdSmbiosVersion|0x0306
+  gEfiMdeModulePkgTokenSpaceGuid.PcdSmbiosVersion|0x0308
   gEfiMdeModulePkgTokenSpaceGuid.PcdSmbiosDocRev|0x0
   gEfiMdeModulePkgTokenSpaceGuid.PcdSmbiosEntryPointProvideMethod|0x2
 

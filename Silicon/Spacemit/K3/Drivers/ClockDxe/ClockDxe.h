@@ -16,29 +16,43 @@
 #define K3_CLOCK_SIGNATURE  SIGNATURE_32('c', 'l', 'k', '3')
 #define CLOCKCTRL_INSTANCE_FROM_THIS(a)  CR (a, CLOCKCTRL_INSTANCE, ClockCtrlProtocol, K3_CLOCK_SIGNATURE)
 
-#define K3_MPMU_BASE       (FixedPcdGet64(PcdSpacemitMPMURegBase))
-#define K3_APB_CLOCK_BASE  (FixedPcdGet64(PcdSpacemitAPBClockRegBase))
-#define K3_APB_SPARE_BASE  (FixedPcdGet64(PcdSpacemitAPBSpareRegBase))
-#define K3_APMU_BASE       (FixedPcdGet64(PcdSpacemitAPMURegBase))
+#define K3_MPMU_BASE        (FixedPcdGet64(PcdSpacemitMPMURegBase))
+#define K3_APB_CLOCK_BASE   (FixedPcdGet64(PcdSpacemitAPBClockRegBase))
+#define K3_APB2_CLOCK_BASE  (FixedPcdGet64(PcdSpacemitAPB2ClockRegBase))
+#define K3_APB_SPARE_BASE   (FixedPcdGet64(PcdSpacemitAPBSpareRegBase))
+#define K3_APMU_BASE        (FixedPcdGet64(PcdSpacemitAPMURegBase))
 
+#define K3_RCPU_SYSCTRL_BASE  (FixedPcdGet64(PcdSpacemitRcpuSysctrlRegBase))
+#define K3_RCPU_I2SCTRL_BASE  (FixedPcdGet64(PcdSpacemitRcpuI2sctrlRegBase))
 #define K3_USB_CLK_RES_CTRL   (K3_APMU_BASE + 0x5c)
 #define K3_QSPI_CLK_RES_CTRL  (K3_APMU_BASE + 0x60)
 #define K3_SDH0_CLK_RES_CTRL  (K3_APMU_BASE + 0x54)
 #define K3_SDH1_CLK_RES_CTRL  (K3_APMU_BASE + 0x58)
 #define K3_SDH2_CLK_RES_CTRL  (K3_APMU_BASE + 0xE0)
 #define K3_UFS_CLK_RES_CTRL   (K3_APMU_BASE + 0x268)
+#define K3_GPU_CLK_RES_CTRL   (K3_APMU_BASE + 0x0CC)
+#define K3_VPU_CLK_RES_CTRL   (K3_APMU_BASE + 0x0A4)
+#define K3_ESPI_CLK_RES_CTRL  (K3_APMU_BASE + 0x240)
 
 #define K3_EMAC0_CLK_RES_CTRL  (K3_APMU_BASE + 0x3E4)
 #define K3_EMAC1_CLK_RES_CTRL  (K3_APMU_BASE + 0x3EC)
 #define K3_EMAC2_CLK_RES_CTRL  (K3_APMU_BASE + 0x248)
 
-#define K3_PCIE0_APP_BASE      (K3_APMU_BASE + 0x1F0)
-#define K3_PCIE1_APP_BASE      (K3_APMU_BASE + 0x1D0)
-#define K3_PCIE2_APP_BASE      (K3_APMU_BASE + 0x1C8)
-#define K3_PCIE3_APP_BASE      (K3_APMU_BASE + 0x1E0)
-#define K3_PCIE4_APP_BASE      (K3_APMU_BASE + 0x1E8)
+#define K3_PCIE0_APP_BASE  (K3_APMU_BASE + 0x1F0)
+#define K3_PCIE1_APP_BASE  (K3_APMU_BASE + 0x1D0)
+#define K3_PCIE2_APP_BASE  (K3_APMU_BASE + 0x1C8)
+#define K3_PCIE3_APP_BASE  (K3_APMU_BASE + 0x1E0)
+#define K3_PCIE4_APP_BASE  (K3_APMU_BASE + 0x1E8)
 
 #define K3_GPIO_CLK_RES_CTRL  (K3_APB_CLOCK_BASE + 0x08)
+#define K3_I2C0_CLK_RES_CTRL  (K3_APB_CLOCK_BASE + 0x2C)
+#define K3_I2C1_CLK_RES_CTRL  (K3_APB_CLOCK_BASE + 0x30)
+#define K3_I2C2_CLK_RES_CTRL  (K3_APB_CLOCK_BASE + 0x38)
+#define K3_I2C3_CLK_RES_CTRL  (K3_APB2_CLOCK_BASE + 0x08)
+#define K3_I2C4_CLK_RES_CTRL  (K3_APB_CLOCK_BASE + 0x40)
+#define K3_I2C5_CLK_RES_CTRL  (K3_APB_CLOCK_BASE + 0x4C)
+#define K3_I2C6_CLK_RES_CTRL  (K3_APB_CLOCK_BASE + 0x60)
+#define K3_I2C8_CLK_RES_CTRL  (K3_APB_CLOCK_BASE + 0x20)
 #define K3_LCD_CLK_RES_CTRL1  (K3_APMU_BASE + 0x44)
 #define K3_LCD_CLK_RES_CTRL2  (K3_APMU_BASE + 0x4C)
 #define K3_LCD_CLK_RES_CTRL3  (K3_APMU_BASE + 0x26C)
@@ -61,8 +75,8 @@ typedef struct {
   UINTN                         Signature;
   EFI_HANDLE                    Handle;
 
-  // bit map for clock state, should update it when clock number change
-  UINT64                        State[1];
+  // Clock state bitmap, sized for up to 128 modules.
+  UINT64                        State[2];
   SILICON_CLOCKCTRL_PROTOCOL    ClockCtrlProtocol;
 } CLOCKCTRL_INSTANCE;
 
@@ -115,6 +129,8 @@ extern CLOCK_RATE_OPERATIONS  Sdhc0ClockRateOps;
 extern CLOCK_RATE_OPERATIONS  Sdhc1ClockRateOps;
 extern CLOCK_RATE_OPERATIONS  Sdhc2ClockRateOps;
 extern CLOCK_RATE_OPERATIONS  UfsClockRateOps;
+extern CLOCK_RATE_OPERATIONS  GpuClockRateOps;
+extern CLOCK_RATE_OPERATIONS  VpuClockRateOps;
 extern CLOCK_RATE_OPERATIONS  LcdEscClockRateOps;
 extern CLOCK_RATE_OPERATIONS  LcdDscClockRateOps;
 extern CLOCK_RATE_OPERATIONS  LcdPixClockRateOps;

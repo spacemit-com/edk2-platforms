@@ -45,6 +45,16 @@
         };
 
         fdt_3 {
+            description = "k3-ai-book";
+            type = "flat_dt";
+            compression = "none";
+            data = /incbin/("./k3-ai-book.dtb");
+            hash-1 {
+                algo = "crc32";
+            };
+        };
+
+        fdt_4 {
             description = "k3-deepcomputing-fml13v05";
             type = "flat_dt";
             compression = "none";
@@ -70,19 +80,31 @@
         };
 
         conf_3 {
-            description = "k3-deepcomputing-fml13v05";
+            description = "k3-ai-book";
             loadables = "uefi";
             fdt = "fdt_3";
         };
 
         conf_4 {
+            description = "k3-deepcomputing-fml13v05";
+            loadables = "uefi";
+            fdt = "fdt_4";
+        };
+
+        conf_5 {
             description = "k3_com260_tq";
             loadables = "uefi";
             fdt = "fdt_2";
         };
 
-        conf_5 {
+        conf_6 {
             description = "k3_com260_ifx_tq";
+            loadables = "uefi";
+            fdt = "fdt_2";
+        };
+
+        conf_7 {
+            description = "k3_com260";
             loadables = "uefi";
             fdt = "fdt_2";
         };

@@ -1449,6 +1449,8 @@ SpacemitK3UfsSendUicCmd (
     return EFI_NOT_READY;
   }
 
+  gBS->Stall (UFS_K3_DME_COMMAND_DELAY_US);
+
   // Write Args
   SpacemitK3UfsWriteReg32 (Private, Argument1, REG_UIC_COMMAND_ARG_1);
   SpacemitK3UfsWriteReg32 (Private, Argument2, REG_UIC_COMMAND_ARG_2);
@@ -1690,7 +1692,11 @@ SpacemitK3UfsDmePeerGet (
   UINT32      ResultArg3;
   UINT32      Retries;
 
-  Retries = 1;
+  if (Value == NULL) {
+    return EFI_INVALID_PARAMETER;
+  }
+
+  Retries = UFS_UIC_COMMAND_RETRIES;
   do {
     Status = SpacemitK3UfsSendUicCmd (
                Private,
@@ -1707,6 +1713,45 @@ SpacemitK3UfsDmePeerGet (
 
   if (!EFI_ERROR (Status)) {
     *Value = ResultArg3;
+  }
+
+  return Status;
+}
+
+STATIC
+EFI_STATUS
+SpacemitK3UfsDmePeerSet (
+  IN SPACEMIT_K3_UFS_HC_PRIVATE_DATA  *Private,
+  IN UINT32                           UicArg1,
+  IN UINT32                           Value
+  )
+{
+  EFI_STATUS  Status;
+  UINT32      Retries;
+
+  Retries = UFS_UIC_COMMAND_RETRIES;
+  do {
+    Status = SpacemitK3UfsSendUicCmd (
+               Private,
+               UIC_CMD_DME_PEER_SET,
+               UicArg1,
+               0,
+               Value,
+               NULL,
+               NULL
+               );
+
+    Retries--;
+  } while (EFI_ERROR (Status) && (Retries > 0));
+
+  if (EFI_ERROR (Status)) {
+    DEBUG ((
+      DEBUG_ERROR,
+      "UFS: dme-peer-set attr-id 0x%x val 0x%x failed: %r\n",
+      (UicArg1 >> 16) & 0xFFFF,
+      Value,
+      Status
+      ));
   }
 
   return Status;
@@ -1745,6 +1790,8 @@ SpacemitK3UfsUicPwrCtrl (
     DEBUG ((DEBUG_ERROR, "UFS: Controller not ready to accept UIC commands\n"));
     return EFI_NOT_READY;
   }
+
+  gBS->Stall (UFS_K3_DME_COMMAND_DELAY_US);
 
   // Write Args
   SpacemitK3UfsWriteReg32 (Private, Argument1, REG_UIC_COMMAND_ARG_1);
@@ -1927,6 +1974,44 @@ SpacemitK3UfsGetMaxPwrMode (
   return EFI_SUCCESS;
 }
 
+STATIC CONST UINT32  mSpacemitK3UfsHsTimeoutSettings[][2] = {
+  { PA_PWRMODEUSERDATA0, DL_FC0_PROTECTION_TIMEOUT_DEFAULT },
+  { PA_PWRMODEUSERDATA1, DL_TC0_REPLAY_TIMEOUT_DEFAULT },
+  { PA_PWRMODEUSERDATA2, DL_AFC0_REQ_TIMEOUT_DEFAULT },
+  { PA_PWRMODEUSERDATA3, DL_FC0_PROTECTION_TIMEOUT_DEFAULT },
+  { PA_PWRMODEUSERDATA4, DL_TC0_REPLAY_TIMEOUT_DEFAULT },
+  { PA_PWRMODEUSERDATA5, DL_AFC0_REQ_TIMEOUT_DEFAULT },
+  { DME_LOCAL_FC0_PROTECTION_TIMEOUT, DL_FC0_PROTECTION_TIMEOUT_DEFAULT },
+  { DME_LOCAL_TC0_REPLAY_TIMEOUT, DL_TC0_REPLAY_TIMEOUT_DEFAULT },
+  { DME_LOCAL_AFC0_REQ_TIMEOUT, DL_AFC0_REQ_TIMEOUT_DEFAULT },
+  { PA_TACTIVATE, 0x7F },
+  { PA_HIBERN8TIME, 0x7F }
+};
+
+STATIC
+EFI_STATUS
+SpacemitK3UfsSetHsTimeouts (
+  IN SPACEMIT_K3_UFS_HC_PRIVATE_DATA  *Private
+  )
+{
+  EFI_STATUS  Status;
+  UINTN       Index;
+
+  for (Index = 0; Index < ARRAY_SIZE (mSpacemitK3UfsHsTimeoutSettings); Index++) {
+    Status = SpacemitK3UfsDmeSetChecked (
+               Private,
+               UIC_ARG_MIB (mSpacemitK3UfsHsTimeoutSettings[Index][0]),
+               mSpacemitK3UfsHsTimeoutSettings[Index][1],
+               "HS_TIMEOUT"
+               );
+    if (EFI_ERROR (Status)) {
+      return Status;
+    }
+  }
+
+  return EFI_SUCCESS;
+}
+
 STATIC
 EFI_STATUS
 SpacemitK3UfsChangePowerMode (
@@ -2011,6 +2096,17 @@ SpacemitK3UfsChangePowerMode (
              );
   if (EFI_ERROR (Status)) {
     return Status;
+  }
+
+  if ((PwrMode->PwrRx == FASTAUTO_MODE) ||
+      (PwrMode->PwrTx == FASTAUTO_MODE) ||
+      (PwrMode->PwrRx == FAST_MODE) ||
+      (PwrMode->PwrTx == FAST_MODE))
+  {
+    Status = SpacemitK3UfsSetHsTimeouts (Private);
+    if (EFI_ERROR (Status)) {
+      return Status;
+    }
   }
 
   PwrModeCode = (UINT8)((PwrMode->PwrRx << 4) | PwrMode->PwrTx);
@@ -2103,11 +2199,33 @@ SpacemitK3UfsSetPowerMode (
 {
   EFI_STATUS         Status;
   UFS_PA_LAYER_ATTR  PwrInfo;
+  UFS_PA_LAYER_ATTR  AutoPwrInfo;
 
-  Status = SpacemitK3UfsGetMaxPwrMode (Private, &PwrInfo);
-  if (EFI_ERROR (Status)) {
-    DEBUG ((DEBUG_ERROR, "UFS: failed getting max power mode: %r\n", Status));
-    return Status;
+  if (!Private->MaxPwrInfoValid) {
+    Status = SpacemitK3UfsGetMaxPwrMode (Private, &Private->MaxPwrInfo);
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "UFS: failed getting max power mode: %r\n", Status));
+      return Status;
+    }
+
+    Private->MaxPwrInfoValid = TRUE;
+  }
+
+  CopyMem (&PwrInfo, &Private->MaxPwrInfo, sizeof (PwrInfo));
+  gBS->Stall (UFS_K3_DME_COMMAND_DELAY_US);
+
+  if ((PwrInfo.PwrRx == FAST_MODE) && (PwrInfo.PwrTx == FAST_MODE)) {
+    CopyMem (&AutoPwrInfo, &PwrInfo, sizeof (AutoPwrInfo));
+    AutoPwrInfo.PwrRx = FASTAUTO_MODE;
+    AutoPwrInfo.PwrTx = FASTAUTO_MODE;
+
+    Status = SpacemitK3UfsChangePowerMode (Private, &AutoPwrInfo);
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "UFS: failed setting FASTAUTO mode: %r\n", Status));
+      return Status;
+    }
+
+    gBS->Stall (UFS_K3_DME_COMMAND_DELAY_US);
   }
 
   Status = SpacemitK3UfsChangePowerMode (Private, &PwrInfo);
@@ -2458,11 +2576,66 @@ SpacemitK3ArasanUfsUniproInit (
 
   @retval EFI_SUCCESS  Success
 **/
+STATIC
+EFI_STATUS
+SpacemitK3UfsDisableController (
+  IN SPACEMIT_K3_UFS_HC_PRIVATE_DATA  *Private
+  )
+{
+  UINT64  StartTime;
+  UINT32  RegVal;
+
+  RegVal = SpacemitK3UfsReadReg32 (Private, REG_CONTROLLER_ENABLE);
+  if ((RegVal & CONTROLLER_ENABLE) == 0) {
+    return EFI_SUCCESS;
+  }
+
+  SpacemitK3UfsWriteReg32 (Private, CONTROLLER_DISABLE, REG_CONTROLLER_ENABLE);
+  StartTime = GetPerformanceCounter ();
+  do {
+    RegVal = SpacemitK3UfsReadReg32 (Private, REG_CONTROLLER_ENABLE);
+    if ((RegVal & CONTROLLER_ENABLE) == 0) {
+      return EFI_SUCCESS;
+    }
+
+    if (GetTimeInNanoSecond (GetPerformanceCounter () - StartTime) >
+        (UFS_K3_HCE_DISABLE_TIMEOUT_US * 1000ULL))
+    {
+      DEBUG ((
+        DEBUG_ERROR,
+        "UFS: timeout waiting HCE disable, REG_CONTROLLER_ENABLE=0x%x\n",
+        RegVal
+        ));
+      return EFI_TIMEOUT;
+    }
+
+    gBS->Stall (1);
+  } while (TRUE);
+}
+
 EFI_STATUS
 SpacemitK3ArasanUfsSilentReset (
   IN SPACEMIT_K3_UFS_HC_PRIVATE_DATA  *Private
   )
 {
+  EFI_STATUS  Status;
+
+  SpacemitK3UfsWriteReg32 (Private, 0, REG_INTERRUPT_ENABLE);
+  SpacemitK3UfsWriteReg32 (Private, 0, REG_AUTO_HIBERNATE_IDLE_TIMER);
+  SpacemitK3UfsWriteReg32 (Private, 0, UFS_HC_UTRLRSR_OFFSET);
+  SpacemitK3UfsWriteReg32 (Private, 0, UFS_HC_UTMRLRSR_OFFSET);
+
+  Status = SpacemitK3UfsDisableController (Private);
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  SpacemitK3UfsWriteReg32 (
+    Private,
+    SpacemitK3UfsReadReg32 (Private, REG_INTERRUPT_STATUS),
+    REG_INTERRUPT_STATUS
+    );
+
   SpacemitK3UfsWriteReg32 (
     Private,
     0x000,
@@ -2517,6 +2690,47 @@ SpacemitK3UfsGetConnectedTxLanes (
 
 STATIC
 EFI_STATUS
+SpacemitK3UfsDisableDeviceTxLcc (
+  IN SPACEMIT_K3_UFS_HC_PRIVATE_DATA  *Private
+  )
+{
+  EFI_STATUS  Status;
+  UINT32      TxLanes;
+  UINT32      Lane;
+
+  Status = SpacemitK3UfsDmePeerGet (
+             Private,
+             UIC_ARG_MIB (PA_CONNECTEDTXDATALANES),
+             &TxLanes
+             );
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  if ((TxLanes == 0) || (TxLanes > UFS_SPACEMIT_K3_LIMIT_NUM_LANES_TX)) {
+    DEBUG ((DEBUG_ERROR, "UFS: invalid peer TX lane count %u\n", TxLanes));
+    return EFI_DEVICE_ERROR;
+  }
+
+  for (Lane = 0; Lane < TxLanes; Lane++) {
+    Status = SpacemitK3UfsDmePeerSet (
+               Private,
+               UIC_ARG_MIB_SEL (
+                 TX_LCC_ENABLE,
+                 UIC_ARG_MPHY_TX_GEN_SEL_INDEX (Lane)
+                 ),
+               0
+               );
+    if (EFI_ERROR (Status)) {
+      return Status;
+    }
+  }
+
+  return EFI_SUCCESS;
+}
+
+STATIC
+EFI_STATUS
 SpacemitK3UfsLinkStartupPreChange (
   IN SPACEMIT_K3_UFS_HC_PRIVATE_DATA  *Private
   )
@@ -2539,8 +2753,81 @@ SpacemitK3UfsLinkStartupPreChange (
   RegVal &= ~0xFU;
   SpacemitK3UfsWriteReg32 (Private, RegVal, UFS_PA_LINK_STARTUP_TIMER_REG);
   gBS->Stall (5000);
+  gBS->Stall (UFS_K3_DME_COMMAND_DELAY_US);
 
   return EFI_SUCCESS;
+}
+
+STATIC
+EFI_STATUS
+SpacemitK3UfsFixupRx1 (
+  IN SPACEMIT_K3_UFS_HC_PRIVATE_DATA  *Private
+  )
+{
+  EFI_STATUS  Status;
+  UINT32      Rx1Fsm;
+  UINT32      RemoteVersion;
+
+  Status = SpacemitK3UfsDmeGet (
+             Private,
+             UIC_ARG_MIB_SEL (
+               ANA_HSGEAR_CTRL_ATTR,
+               UIC_ARG_MPHY_RX_GEN_SEL_INDEX (1)
+               ),
+             &Rx1Fsm
+             );
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  Status = SpacemitK3UfsDmeGet (
+             Private,
+             UIC_ARG_MIB (PA_REMOTEVERINFO),
+             &RemoteVersion
+             );
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  if ((Rx1Fsm != 0xE) || (RemoteVersion >= UFS_UNIPRO_VER_1_8)) {
+    return EFI_SUCCESS;
+  }
+
+  Status = SpacemitK3UfsDmeSetChecked (
+             Private,
+             UIC_ARG_MIB_SEL (
+               TX_BACKDOOR_ATTR,
+               UIC_ARG_MPHY_TX_GEN_SEL_INDEX (0)
+               ),
+             0x97,
+             "TX_BACKDOOR_0xE8_STEP1"
+             );
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  Status = SpacemitK3UfsDmeSetChecked (
+             Private,
+             UIC_ARG_MIB_SEL (
+               TX_BACKDOOR_ATTR,
+               UIC_ARG_MPHY_TX_GEN_SEL_INDEX (0)
+               ),
+             0xD7,
+             "TX_BACKDOOR_0xE8_STEP2"
+             );
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  return SpacemitK3UfsDmeSetChecked (
+           Private,
+           UIC_ARG_MIB_SEL (
+             TX_BACKDOOR_ATTR,
+             UIC_ARG_MPHY_TX_GEN_SEL_INDEX (0)
+             ),
+           0x17,
+           "TX_BACKDOOR_0xE8_STEP3"
+           );
 }
 
 STATIC
@@ -2575,26 +2862,10 @@ SpacemitK3UfsLinkStartupPostChange (
   (VOID)SpacemitK3UfsReadReg32 (Private, REG_UIC_ERROR_CODE_PHY_ADAPTER_LAYER);
 
   gBS->Stall (5000);
-  SpacemitK3UfsDmeSetLog (
-    Private,
-    UIC_ARG_MIB_SEL (0xe8, UIC_ARG_MPHY_TX_GEN_SEL_INDEX (0)),
-    0x97,
-    "TX_BACKDOOR_0xE8_STEP1"
-    );
-  gBS->Stall (1000);
-  SpacemitK3UfsDmeSetLog (
-    Private,
-    UIC_ARG_MIB_SEL (0xe8, UIC_ARG_MPHY_TX_GEN_SEL_INDEX (0)),
-    0xd7,
-    "TX_BACKDOOR_0xE8_STEP2"
-    );
-  gBS->Stall (1000);
-  SpacemitK3UfsDmeSetLog (
-    Private,
-    UIC_ARG_MIB_SEL (0xe8, UIC_ARG_MPHY_TX_GEN_SEL_INDEX (0)),
-    0x17,
-    "TX_BACKDOOR_0xE8_STEP3"
-    );
+  Status = SpacemitK3UfsFixupRx1 (Private);
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
 
   SpacemitK3UfsDmeSetLog (
     Private,
@@ -2653,8 +2924,6 @@ SpacemitK3ArasanUfsHceEnableNotify (
   IN UFS_NOTIFY_CHANGE_STATUS         Status
   )
 {
-  UINT64      StartTime;
-  UINT32      RegVal;
   EFI_STATUS  Ret;
 
   if (Status == PRE_CHANGE) {
@@ -2663,35 +2932,7 @@ SpacemitK3ArasanUfsHceEnableNotify (
       return EFI_SUCCESS;
     }
 
-    RegVal = SpacemitK3UfsReadReg32 (Private, REG_CONTROLLER_ENABLE);
-    if ((RegVal & CONTROLLER_ENABLE) == 0) {
-      return EFI_SUCCESS;
-    }
-
-    SpacemitK3UfsWriteReg32 (Private, 0, REG_CONTROLLER_ENABLE);
-
-    StartTime = GetPerformanceCounter ();
-    do {
-      RegVal = SpacemitK3UfsReadReg32 (Private, REG_CONTROLLER_ENABLE);
-      if ((RegVal & CONTROLLER_ENABLE) == 0) {
-        break;
-      }
-
-      if (GetTimeInNanoSecond (GetPerformanceCounter () - StartTime) >
-          (UFS_UIC_CMD_TIMEOUT_MS * 1000000ULL))
-      {
-        DEBUG ((
-          DEBUG_ERROR,
-          "UFS: timeout waiting HCE disable, REG_CONTROLLER_ENABLE=0x%x\n",
-          RegVal
-          ));
-        return EFI_TIMEOUT;
-      }
-
-      gBS->Stall (1);
-    } while (TRUE);
-
-    return EFI_SUCCESS;
+    return SpacemitK3UfsDisableController (Private);
   }
 
   if (Status != POST_CHANGE) {
@@ -2739,8 +2980,14 @@ SpacemitK3ArasanUfsInit (
 
   Private->FirstHceDone     = FALSE;
   Private->ConnectedTxLanes = 0;
+  Private->MaxPwrInfoValid  = FALSE;
 
   Status = SpacemitK3UfsClkEnable (Private);
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  Status = SpacemitK3ArasanUfsSilentReset (Private);
   if (EFI_ERROR (Status)) {
     return Status;
   }
@@ -2855,7 +3102,16 @@ SpacemitK3UfsHcWrite (
         Address += 2;
         break;
       case EfiUfsHcWidthUint32:
+        if (Offset == UFS_HC_UTRLDBR_OFFSET) {
+          MemoryFence ();
+        }
+
         MmioWrite32 (Address, ((UINT32 *)Buffer)[Index]);
+        if (Offset == UFS_HC_UTRLDBR_OFFSET) {
+          (VOID)MmioRead32 (Address);
+          MemoryFence ();
+        }
+
         Address += 4;
         break;
       case EfiUfsHcWidthUint64:
@@ -3183,6 +3439,7 @@ SpacemitK3UfsHcPlatformCallback (
 {
   EFI_STATUS                       Status;
   SPACEMIT_K3_UFS_HC_PRIVATE_DATA  *Private;
+
   EDKII_UFS_HC_DRIVER_INTERFACE    *UfsHcDriver;
 
   (VOID)ControllerHandle;
@@ -3246,6 +3503,11 @@ SpacemitK3UfsHcPlatformCallback (
       break;
 
     case EdkiiUfsHcPostLinkStartup:
+      Status = SpacemitK3UfsDisableDeviceTxLcc (Private);
+      if (EFI_ERROR (Status)) {
+        DEBUG ((DEBUG_WARN, "UFS: device TX LCC disable skipped: %r\n", Status));
+      }
+
       Status = SpacemitK3ArasanUfsLinkStartupNotify (Private, POST_CHANGE);
       if (EFI_ERROR (Status)) {
         DEBUG ((
@@ -3255,6 +3517,14 @@ SpacemitK3UfsHcPlatformCallback (
           ));
         return Status;
       }
+
+      Status = SpacemitK3UfsGetMaxPwrMode (Private, &Private->MaxPwrInfo);
+      if (EFI_ERROR (Status)) {
+        DEBUG ((DEBUG_ERROR, "UFS: failed getting max power mode: %r\n", Status));
+        return Status;
+      }
+
+      Private->MaxPwrInfoValid = TRUE;
 
       Status = SpacemitK3UfsApplyDevQuirks (Private);
       if (EFI_ERROR (Status)) {
@@ -3324,6 +3594,10 @@ SpacemitK3UfsHcDriverEntryPoint (
 {
   EFI_STATUS                       Status;
   SPACEMIT_K3_UFS_HC_PRIVATE_DATA  *Private;
+
+  if (!PcdGetBool (PcdUfsEnable)) {
+    return EFI_UNSUPPORTED;
+  }
 
   // Allocate private data
   Private = AllocateZeroPool (sizeof (SPACEMIT_K3_UFS_HC_PRIVATE_DATA));

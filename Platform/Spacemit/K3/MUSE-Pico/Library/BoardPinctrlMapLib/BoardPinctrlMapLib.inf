@@ -17,6 +17,12 @@
 [Sources]
   BoardPinctrlMapLib.c
 
+[LibraryClasses]
+  BaseLib
+  PcdLib
+  BaseMemoryLib
+  MemoryAllocationLib
+
 [Packages]
   MdePkg/MdePkg.dec
   Silicon/Spacemit/SpacemitPkg.dec

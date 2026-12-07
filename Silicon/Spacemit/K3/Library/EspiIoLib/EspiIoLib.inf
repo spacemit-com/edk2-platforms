@@ -1,0 +1,40 @@
+## @file
+#  IoLib override for SpacemiT eSPI: maps I/O-port access to the eSPI protocol.
+#
+#  Intended as a per-component library override for drivers that use
+#  the standard IoLib API (e.g. Ps2KeyboardDxe) where I/O ports are accessed
+#  through eSPI rather than native CPU I/O space.
+#
+#  This instance intentionally implements only IoRead8() and IoWrite8().  Its
+#  DSC override must remain scoped to modules whose complete dependency graph
+#  uses no other IoLib entry point.
+#
+#  Copyright (c) 2026, SpacemiT Co., Ltd. All rights reserved.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION    = 0x00010006
+  BASE_NAME      = EspiIoLib
+  FILE_GUID      = 3F7A82C1-9D4E-4B05-A638-D21E7C5F904B
+  MODULE_TYPE    = DXE_DRIVER
+  VERSION_STRING = 1.0
+  LIBRARY_CLASS  = IoLib
+  CONSTRUCTOR    = EspiIoLibConstructor
+
+[Sources]
+  EspiIoLib.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  Silicon/Spacemit/SpacemitPkg.dec
+
+[LibraryClasses]
+  DebugLib
+  UefiBootServicesTableLib
+
+[Protocols]
+  gSpacemitEspiProtocolGuid    ## CONSUMES
+
+[Depex]
+  gSpacemitEspiProtocolGuid

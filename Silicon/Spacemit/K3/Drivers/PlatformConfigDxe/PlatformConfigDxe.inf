@@ -1,0 +1,61 @@
+## @file
+#
+#  Platform configuration menu driver.
+#
+#  Installs the "Platform Configuration" HII formset shown on the UEFI Front
+#  Page, which hosts the ACPI / Device Tree selection as a second-level menu.
+#  The preference is stored in the AcpiConfigNvData variable and consumed at
+#  boot by AcpiConfigDxe.
+#
+#  Copyright (c) 2026, SpacemiT Co., Ltd. All rights reserved.<BR>
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001B
+  BASE_NAME                      = PlatformConfigDxe
+  FILE_GUID                      = 0D17C70D-51CE-487E-893B-FF7D5DC1FD93
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = PlatformConfigDxeEntryPoint
+  UNLOAD_IMAGE                   = PlatformConfigDxeUnloadImage
+
+[Sources]
+  PlatformConfigDxe.c
+  PlatformConfigDxe.h
+  PlatformConfigNvData.h
+  PlatformConfigDxeHii.uni
+  PlatformConfigDxeHii.vfr
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  Silicon/Spacemit/SpacemitPkg.dec
+  Silicon/Spacemit/K3/K3.dec
+
+[LibraryClasses]
+  PcdLib
+  DebugLib
+  DevicePathLib
+  HiiLib
+  BaseMemoryLib
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+  UefiRuntimeServicesTableLib
+
+[Guids]
+  gEfiIfrFrontPageGuid
+  gSpacemitPlatformConfigFormsetGuid
+  gSpacemitProductVariableGuid
+
+[Protocols]
+  gEfiDevicePathProtocolGuid
+  gEfiHiiConfigAccessProtocolGuid
+
+[Pcd]
+  gSpacemitTokenSpaceGuid.PcdAcpiPrefDefault
+
+[Depex]
+  TRUE

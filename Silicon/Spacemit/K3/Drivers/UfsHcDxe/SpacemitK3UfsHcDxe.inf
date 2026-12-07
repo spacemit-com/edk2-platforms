@@ -52,6 +52,7 @@
   gSpacemitK3TokenSpaceGuid.PcdUfsPhyMngBase
   gSpacemitK3TokenSpaceGuid.PcdUfsAtopBase
   gSpacemitK3TokenSpaceGuid.PcdUfsRefClkFreq
+  gSpacemitK3TokenSpaceGuid.PcdUfsEnable
   gSpacemitTokenSpaceGuid.PcdDmaCoherent
   gSpacemitTokenSpaceGuid.PcdDmaIoMmuMappings
 

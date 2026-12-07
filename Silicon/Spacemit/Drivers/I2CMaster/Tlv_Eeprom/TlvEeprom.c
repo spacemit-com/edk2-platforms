@@ -13,6 +13,7 @@ SPDX-License-Identifier: BSD-2-Clause-Patent
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiRuntimeServicesTableLib.h>
 #include <Library/UefiLib.h>
+#include <Library/PcdLib.h>
 #include <Library/PrintLib.h>
 #include "TlvEeprom.h"
 
@@ -938,8 +939,15 @@ SetProductNameToEnvVar (
   // Get product name from TLV EEPROM
   Status = GetTlvInfo (This, TLV_CODE_PRODUCT_NAME, ProductName, sizeof (ProductName));
   if (EFI_ERROR (Status)) {
-    DEBUG ((DEBUG_ERROR, "TlvEeprom: Failed to get product name: %r\n", Status));
-    return Status;
+    // failed to get product name; fall back to the build-time default.
+    DEBUG ((DEBUG_WARN, "TlvEeprom: No product name in TLV, using default\n"));
+    Status = AsciiStrCpyS (ProductName, sizeof (ProductName), (CHAR8 *)PcdGetPtr (PcdDefaultProductName));
+    if (EFI_ERROR (Status)) {
+      // The default is malformed (too long for the buffer, or not NUL-terminated),
+      // so AsciiStrCpyS left ProductName unwritten. Fail rather than write garbage.
+      DEBUG ((DEBUG_ERROR, "TlvEeprom: Failed to copy default product name: %r\n", Status));
+      return Status;
+    }
   }
 
   // Set environment variable using our custom GUID - store as ASCII
@@ -972,10 +980,11 @@ SetProductNameToEnvVar (
 
   if (EFI_ERROR (Status)) {
     DEBUG ((DEBUG_ERROR, "TlvEeprom: Failed to read back product_name variable: %r\n", Status));
-  } else {
-    DEBUG ((DEBUG_INFO, "TlvEeprom: Read back product_name variable successfully, size: %d bytes\n", ReadBackSize));
-    DEBUG ((DEBUG_INFO, "TlvEeprom: product_name value: %a\n", ReadBackBuffer));
+    return Status;
   }
+
+  DEBUG ((DEBUG_INFO, "TlvEeprom: Read back product_name variable successfully, size: %d bytes\n", ReadBackSize));
+  DEBUG ((DEBUG_INFO, "TlvEeprom: product_name value: %a\n", ReadBackBuffer));
 
   return EFI_SUCCESS;
 }

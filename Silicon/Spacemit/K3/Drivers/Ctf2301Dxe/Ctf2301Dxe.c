@@ -49,7 +49,9 @@ Ctf2301Supported (
   }
 
   for (I = 0; I < Configs->Num; I++) {
-    if (I2C_DEVICE_ADDRESS (I2cIo->DeviceIndex) == Configs->Data[I].SlaveAddress) {
+    if ((I2C_DEVICE_BUS (I2cIo->DeviceIndex) == Configs->Data[I].BusNumber) &&
+        (I2C_DEVICE_ADDRESS (I2cIo->DeviceIndex) == Configs->Data[I].SlaveAddress))
+    {
       Status = gBS->OpenProtocol (
                       ControllerHandle,
                       &gEfiI2cIoProtocolGuid,

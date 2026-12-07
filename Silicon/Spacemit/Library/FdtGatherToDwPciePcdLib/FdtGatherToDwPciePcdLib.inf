@@ -1,0 +1,37 @@
+## @file
+#  Convert FDT information to PCDs for DesignWare PCIe controller
+#
+#  Copyright (c) 2025, SpacemiT Co., Ltd. All rights reserved.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+
+[Defines]
+  INF_VERSION                   = 0x0001001b
+  BASE_NAME                     = FdtGatherToDwPciePcdLib
+  FILE_GUID                     = 0AA307F5-FD77-502F-A682-5779F78DF2CD
+  MODULE_TYPE                   = DXE_DRIVER
+  VERSION_STRING                = 1.0
+  LIBRARY_CLASS                 = NULL|DXE_DRIVER
+  CONSTRUCTOR                   = FdtGatherToDwPciePcdLibConstructor
+  DESTRUCTOR                    = FdtGatherToDwPciePcdLibDestructor
+
+[Sources]
+  FdtGatherToDwPciePcdLib.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  Silicon/Spacemit/SpacemitPkg.dec
+
+[LibraryClasses]
+  DebugLib
+  DesignWarePcieEcamModeLib
+  FdtGatherLib
+  FdtHelperLib
+  FdtLib
+  MemoryAllocationLib
+  PcdLib
+
+[Pcd]
+  gSpacemitTokenSpaceGuid.PcdDwPcieControllerConfigTable

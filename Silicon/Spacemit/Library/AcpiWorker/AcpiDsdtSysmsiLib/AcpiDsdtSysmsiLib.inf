@@ -1,0 +1,35 @@
+## @file
+#  ACPI worker: Fix up RISC-V RPMI System MSI interrupt controller object in DSDT
+#
+#  Copyright (c) 2025, SpacemiT Co., Ltd. All rights reserved.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+
+[Defines]
+  INF_VERSION                     = 0x0001001b
+  BASE_NAME                       = AcpiDsdtSysmsiLib
+  FILE_GUID                       = E513F3BA-A1A0-4CB5-9502-B5C95D0CDFA7
+  MODULE_TYPE                     = DXE_DRIVER
+  VERSION_STRING                  = 1.0
+  LIBRARY_CLASS                   = NULL|DXE_DRIVER
+  CONSTRUCTOR                     = AcpiDsdtSysmsiLibConstructor
+  DESTRUCTOR                      = AcpiDsdtSysmsiLibDestructor
+
+[Sources]
+  AcpiDsdtSysmsiLib.c
+  Fdt.c
+  Aml.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  DynamicTablesPkg/DynamicTablesPkg.dec
+  Silicon/Spacemit/SpacemitPkg.dec
+
+[LibraryClasses]
+  AcpiWorkerLib
+  AmlLib
+  DebugLib
+  FdtLib
+  MemoryAllocationLib

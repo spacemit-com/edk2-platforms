@@ -66,7 +66,9 @@ SpacemitEepromSupported (
 
   // Check if this is a supported EEPROM device
   for (I = 0; I < EepromConfigs->Num; I++) {
-    if (TmpI2cIo->DeviceIndex == EepromConfigs->Data[I].SlaveAddress) {
+    if (((TmpI2cIo->DeviceIndex >> 8) == EepromConfigs->Data[I].BusNumber) &&
+        (I2C_DEVICE_ADDRESS (TmpI2cIo->DeviceIndex) == EepromConfigs->Data[I].SlaveAddress))
+    {
       Status = gBS->OpenProtocol (
                                   ControllerHandle,
                                   &gEfiI2cIoProtocolGuid,
@@ -76,18 +78,24 @@ SpacemitEepromSupported (
                                   EFI_OPEN_PROTOCOL_BY_DRIVER
                                   );
 
-      if (!EFI_ERROR (Status)) {
-        Status = gBS->CloseProtocol (
-                                     ControllerHandle,
-                                     &gEfiI2cIoProtocolGuid,
-                                     gImageHandle,
-                                     ControllerHandle
-                                     );
+      if (Status == EFI_ALREADY_STARTED) {
+        return Status;
       }
 
       if (EFI_ERROR (Status)) {
-        DEBUG ((DEBUG_ERROR, "SpacemitEepromSupported: Protocol test failed\n"));
-        return EFI_UNSUPPORTED;
+        DEBUG ((DEBUG_ERROR, "SpacemitEepromSupported: OpenProtocol failed: %r\n", Status));
+        return Status;
+      }
+
+      Status = gBS->CloseProtocol (
+                      ControllerHandle,
+                      &gEfiI2cIoProtocolGuid,
+                      gImageHandle,
+                      ControllerHandle
+                      );
+      if (EFI_ERROR (Status)) {
+        DEBUG ((DEBUG_ERROR, "SpacemitEepromSupported: CloseProtocol failed: %r\n", Status));
+        return Status;
       }
 
       return EFI_SUCCESS;
@@ -135,7 +143,9 @@ SpacemitEepromTransfer (
   AddrWidth = 1;  // Default value
   PageSize  = 8;  // Default value
   for (I = 0; I < EepromConfigs->Num; I++) {
-    if (EepromContext->I2cIo->DeviceIndex == EepromConfigs->Data[I].SlaveAddress) {
+    if (((EepromContext->I2cIo->DeviceIndex >> 8) == EepromConfigs->Data[I].BusNumber) &&
+        (I2C_DEVICE_ADDRESS (EepromContext->I2cIo->DeviceIndex) == EepromConfigs->Data[I].SlaveAddress))
+    {
       AddrWidth = EepromConfigs->Data[I].AddressWidth;
       PageSize  = EepromConfigs->Data[I].PageSize;
       break;

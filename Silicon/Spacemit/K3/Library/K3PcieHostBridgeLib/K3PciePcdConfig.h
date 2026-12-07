@@ -29,8 +29,6 @@ typedef struct {
   UINT32    PortId;                  // spacemit,pcie-port (0..4)
   UINT64    AppBase;                 // "app" wrapper register base
   UINT64    PhyAhbBase;              // "phy_ahb" base (link status etc.)
-  UINT32    DeviceDetectGpio;        // Optional GPIO pin used for Port A lane split decision
-  UINT32    DeviceDetectActiveLevel; // 1=active high, 0=active low
   UINT32    NumPhys;                 // Number of PHYs in PhyIndex[]
   UINT32    PhyIndex[K3_PCIE_MAX_PHYS_PER_PORT];
 } K3_PCIE_PORT_RESOURCE;

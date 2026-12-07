@@ -1,0 +1,42 @@
+/** @file
+*
+*  Copyright (c) 2025, Spacemit Limited. All rights reserved.
+*
+*  SPDX-License-Identifier: BSD-2-Clause-Patent
+*
+**/
+
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = PortConnectorInformation
+  FILE_GUID                      = 3ef0c0ed-0151-4079-bcbd-9c4160232ec0
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = PortConnectorInformationEntryPoint
+
+[Sources]
+  PortConnectorInformation.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  Silicon/Spacemit/K3/K3.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  MemoryAllocationLib
+  BaseMemoryLib
+  BaseLib
+  DebugLib
+  PcdLib
+  UefiBootServicesTableLib
+
+[Pcd]
+  gSpacemitK3TokenSpaceGuid.PcdGmacUseMask
+  gSpacemitK3TokenSpaceGuid.PcdUsbHostEnableMask
+
+[Protocols]
+  gEfiSmbiosProtocolGuid                       # CONSUMED
+
+[Depex]
+  gEfiSmbiosProtocolGuid

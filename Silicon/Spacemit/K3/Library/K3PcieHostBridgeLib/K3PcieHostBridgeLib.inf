@@ -46,6 +46,9 @@
   gSpacemitSiliconPinCtrlProtocolGuid       ## CONSUMES
   gSpacemitSiliconClockCtrlProtocolGuid     ## CONSUMES
   gEmbeddedGpioProtocolGuid                 ## SOMETIMES_CONSUMES
+  gSpacemitK3PciePortABSplitReadyProtocolGuid ## PRODUCES
+  gSpacemitK3PcieHostReadyMaskProtocolGuid    ## PRODUCES
+
 
 [FixedPcd]
   gSpacemitK3TokenSpaceGuid.PcdK3PciePhyConfigs
@@ -56,6 +59,8 @@
   gSpacemitTokenSpaceGuid.PcdBoardPciRootBridgeResourceConfigTable
   gSpacemitK3TokenSpaceGuid.PcdPcieHostEnableMask
   gSpacemitK3TokenSpaceGuid.PcdPcieHostPinState
+  gSpacemitK3TokenSpaceGuid.PcdPciePortABDetectGpio
+  gSpacemitK3TokenSpaceGuid.PcdPciePortABDetectActiveLevel
 
 [Depex]
   gSpacemitSiliconPinCtrlProtocolGuid AND

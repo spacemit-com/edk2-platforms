@@ -1,0 +1,26 @@
+// SPDX-License-Identifier: BSD-2-Clause-Patent
+// Copyright (c) 2026, SpacemiT Co., Ltd. All rights reserved.
+
+/=#
+
+#langdef en-US "English"
+
+#string STR_GET_HELP_ECTOOL    #language en-US ""
+".TH ectool 0 \"SpacemiT EC tool (crosec-compatible interface).\"\r\n"
+".SH NAME\r\n"
+"Inspect and control the SpacemiT eSPI host controller and Embedded Controller.\r\n"
+".SH SYNOPSIS\r\n"
+" \r\n"
+"  ectool version\r\n"
+"  ectool ioread  <port>\r\n"
+"  ectool iowrite <port> <value>\r\n"
+"  ectool ecstatus\r\n"
+"  ectool ecread  <offset> <length>\r\n"
+"  ectool ecwrite <offset> <byte0> [byte1...]\r\n"
+"  ectool caps\r\n"
+".SH EXAMPLES\r\n"
+" \r\n"
+"  ectool version\r\n"
+"  ectool ioread  0x66\r\n"
+"  ectool iowrite 0x66 0x80\r\n"
+"  ectool ecread  0x00 16\r\n"

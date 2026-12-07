@@ -40,7 +40,6 @@
 #define K3_PCIE_VENDOR_ID  0x201F
 #define K3_PCIE_DEVICE_ID  0x0002
 
-
 #define PCIE_LINK_CAPABILITY    0x7c
 #define PCIE_LINK_CTL_2         0xa0
 #define TARGET_LINK_SPEED_MASK  0xf
@@ -54,21 +53,21 @@
 #define PORT_LINK_FAST_LINK_MODE  BIT7
 
 /* Synopsys PCIe Debug register */
-#define PCIE_PORT_DEBUG1           0x72C
+#define PCIE_PORT_DEBUG1                   0x72C
 #define PCIE_PORT_DEBUG1_LINK_UP           BIT4
 #define PCIE_PORT_DEBUG1_LINK_IN_TRAINING  BIT29
-#define PORT_LINK_MODE_MASK       0x003F0000// GENMASK(21, 16)
-#define PORT_LINK_MODE_1_LANES    0x00010000// 0x1 << 16
-#define PORT_LINK_MODE_2_LANES    0x00030000// 0x3 << 16
-#define PORT_LINK_MODE_4_LANES    0x00070000// 0x7 << 16
-#define PORT_LINK_MODE_8_LANES    0x000F0000// 0xF << 16
+#define PORT_LINK_MODE_MASK                0x003F0000 // GENMASK(21, 16)
+#define PORT_LINK_MODE_1_LANES             0x00010000 // 0x1 << 16
+#define PORT_LINK_MODE_2_LANES             0x00030000 // 0x3 << 16
+#define PORT_LINK_MODE_4_LANES             0x00070000 // 0x7 << 16
+#define PORT_LINK_MODE_8_LANES             0x000F0000 // 0xF << 16
 
 #define PCIE_LINK_WIDTH_SPEED_CONTROL  0x80C
-#define PORT_LOGIC_LINK_WIDTH_MASK     0x00001F00// GENMASK(12, 8)
-#define PORT_LOGIC_LINK_WIDTH_1_LANES  0x00000100// 0x1 << 8
-#define PORT_LOGIC_LINK_WIDTH_2_LANES  0x00000200// 0x2 << 8
-#define PORT_LOGIC_LINK_WIDTH_4_LANES  0x00000400// 0x4 << 8
-#define PORT_LOGIC_LINK_WIDTH_8_LANES  0x00000800// 0x8 << 8
+#define PORT_LOGIC_LINK_WIDTH_MASK     0x00001F00 // GENMASK(12, 8)
+#define PORT_LOGIC_LINK_WIDTH_1_LANES  0x00000100 // 0x1 << 8
+#define PORT_LOGIC_LINK_WIDTH_2_LANES  0x00000200 // 0x2 << 8
+#define PORT_LOGIC_LINK_WIDTH_4_LANES  0x00000400 // 0x4 << 8
+#define PORT_LOGIC_LINK_WIDTH_8_LANES  0x00000800 // 0x8 << 8
 
 /* PCIe Capability Link Capabilities register */
 // #define PCI_EXP_LNKCAP                   0x0C  // Offset from capability base
@@ -88,7 +87,7 @@
 /* Wake# GPIO in EP mode 1: Wake# low, 0: Wake# high */
 #define PCIE_EP_WAKE      BIT13
 #define APP_HOLD_PHY_RST  BIT30
-/* BIT31 0: EP, 1: RC*/
+/* K3 encoding: BIT31=0 selects RC; BIT31=1 selects EP. */
 #define DEVICE_TYPE_RC  BIT31
 
 #define PCIE_CTRL_LOGIC  0x0004
@@ -103,6 +102,18 @@
 #define SMLH_LINK_UP         BIT1
 #define RDLH_LINK_UP         BIT12
 
+/* MSI gates required by the Linux k1 PCIe path.  Do not enable INTx, address
+ * interrupts, or link-up IRQ here: ACPI does not instantiate the native
+ * SpacemiT wrapper IRQ handler, and upstream commit c3815af5aff1 removed the
+ * former masks because they caused interrupt storms. */
+#define K3_PHY_AHB_IRQ_EN            0x0000
+#define K3_PHY_AHB_IRQ_ENABLE        BIT0
+#define K3_PHY_AHB_INTX_STATUS       0x0008
+#define K3_PHY_AHB_MSI_STATUS        0x0010
+#define K3_PHY_AHB_INTR_ENABLE       0x0014
+#define K3_PHY_AHB_MSI_CTRL_INT      BIT11
+#define K3_PHY_AHB_ADDR_INTR_STATUS  0x0018
+
 /* PCI DBICS registers */
 #define PCIE_LINK_STATUS_REG         0x80
 #define PCIE_LINK_STATUS_SPEED_OFF   16
@@ -112,13 +123,22 @@
 
 #define SYS_PCI_CACHE_LINE_SIZE  64
 
+// K3 PCIe coherency control.  The Linux SpacemiT host driver programs
+// bits 14:11 in its MSI-host initialization.  Keep the same setting on the
+// ACPI path, which does not instantiate the native SpacemiT host driver.
+#define K3_PCIE_COHERENCY_CONTROL_3_OFF   0x8E8
+#define K3_PCIE_COHERENCY_CONTROL_3_MASK  (0xFU << 11)
+
 #define K3_PCIE_MGMT_BASE  0xD42829D8
 
 /* PCIe Capability registers (standard location for DesignWare) */
 #define PCIE_CAP_BASE_OFFSET                                                                       \
         0x70 // Must be 4-byte aligned for 32-bit access
-            // 0x70: Cap ID + Next Ptr (low 16 bits)
-            // 0x72: PCIe FLAGS (high 16 bits)
+             // 0x70: Cap ID + Next Ptr (low 16 bits)
+             // 0x72: PCIe FLAGS (high 16 bits)
+/* PCIE_LINK_CAPABILITY is already the DBI LNKCAP register (0x7c). */
+#define K3_PCIE_LNKCAP_OFFSET   PCIE_LINK_CAPABILITY
+#define K3_PCIE_LNKCAP_ASPM_L1  BIT11
 
 /* PCIe link speed negotiation wait time in microseconds (default 1 second) */
 #ifndef PCIE_LINK_SPEED_WAIT_US
@@ -130,8 +150,8 @@ typedef struct {
   UINT32    PhyAhb;
   UINT32    Mgmt;                 // Global lane/port mux management register (single 32-bit register)
   UINT32    PortId;               // spacemit,pcie-port (0..4)
-  UINT32    DeviceDetectGpio;     // Optional GPIO used to decide Port0 lane split
-  UINT32    DeviceDetectActive;   // 0/1
+  UINT32    PortABDetectGpio;     // Board GPIO used to decide Port A/B lane split
+  UINT32    PortABDetectActive;   // 0/1
   UINT32    NumPhys;
   UINT32    PhyIndex[K3_PCIE_MAX_PHYS_PER_PORT];
 } EFI_PCI_REG_BASE_ADDR;
@@ -148,7 +168,10 @@ STATIC UINTN    mDwPciesCount;
 // - When split is enabled, Port A and Port B are configured as x2/x2.
 // - Otherwise Port B is skipped and Port A uses its configured width (x4/x8).
 //
-STATIC BOOLEAN  mPortABSplitEnabled;
+STATIC BOOLEAN     mPortABSplitEnabled;
+STATIC EFI_HANDLE  mPortABSplitReadyHandle;
+STATIC UINT8       mPcieHostReadyMask;
+STATIC EFI_HANDLE  mPcieHostReadyMaskHandle;
 
 // Track PHY power-on to avoid re-initializing a PHY shared by multiple ports.
 STATIC BOOLEAN  mPhyPowered[16];
@@ -156,8 +179,8 @@ STATIC BOOLEAN  mPhyPowered[16];
 STATIC
 VOID
 PcieApplyDefaultPinctrlState (
-  IN UINT32        PortId,
-  IN CONST CHAR8   *StateName
+  IN UINT32       PortId,
+  IN CONST CHAR8  *StateName
   )
 {
   EFI_STATUS                Status;
@@ -180,12 +203,12 @@ PcieApplyDefaultPinctrlState (
   }
 
   Status = PinCtrl->ApplyStateById (
-                     PinCtrl,
-                     "pcie",
-                     PortId,
-                     NULL,
-                     StateName
-                     );
+                      PinCtrl,
+                      "pcie",
+                      PortId,
+                      NULL,
+                      StateName
+                      );
   if (EFI_ERROR (Status)) {
     if (Status == EFI_NOT_FOUND) {
       DEBUG ((DEBUG_WARN, "PcieHwInit: pinctrl default state map is not available for port %u\n", PortId));
@@ -204,7 +227,7 @@ K3PcieLoadRegsFromPcd (
 {
   CONST K3_PCIE_PORT_CONFIG_ARRAY  *PortCfg;
   CONST K3_PCIE_PORT_RESOURCE      *Res;
-  UINT32                            I;
+  UINT32                           I;
 
   PortCfg = (CONST K3_PCIE_PORT_CONFIG_ARRAY *)PcdGetPtr (PcdK3PciePortConfigs);
   if ((PortCfg == NULL) || (PortCfg->Num <= Index)) {
@@ -213,13 +236,18 @@ K3PcieLoadRegsFromPcd (
 
   Res = &PortCfg->Port[Index];
 
-  mK3PcieReg[Index].Ctrl             = (UINT32)Res->AppBase;
-  mK3PcieReg[Index].PhyAhb           = (UINT32)Res->PhyAhbBase;
-  mK3PcieReg[Index].Mgmt             = (UINT32)K3_PCIE_MGMT_BASE;
-  mK3PcieReg[Index].PortId           = Res->PortId;
-  mK3PcieReg[Index].DeviceDetectGpio = Res->DeviceDetectGpio;
-  mK3PcieReg[Index].DeviceDetectActive = Res->DeviceDetectActiveLevel;
-  mK3PcieReg[Index].NumPhys          = Res->NumPhys;
+  mK3PcieReg[Index].Ctrl               = (UINT32)Res->AppBase;
+  mK3PcieReg[Index].PhyAhb             = (UINT32)Res->PhyAhbBase;
+  mK3PcieReg[Index].Mgmt               = (UINT32)K3_PCIE_MGMT_BASE;
+  mK3PcieReg[Index].PortId             = Res->PortId;
+  mK3PcieReg[Index].PortABDetectGpio   = MAX_UINT32;
+  mK3PcieReg[Index].PortABDetectActive = 1;
+  if (Res->PortId == 0) {
+    mK3PcieReg[Index].PortABDetectGpio   = PcdGet32 (PcdPciePortABDetectGpio);
+    mK3PcieReg[Index].PortABDetectActive = PcdGet32 (PcdPciePortABDetectActiveLevel);
+  }
+
+  mK3PcieReg[Index].NumPhys = Res->NumPhys;
   if (mK3PcieReg[Index].NumPhys > K3_PCIE_MAX_PHYS_PER_PORT) {
     mK3PcieReg[Index].NumPhys = K3_PCIE_MAX_PHYS_PER_PORT;
   }
@@ -228,14 +256,17 @@ K3PcieLoadRegsFromPcd (
     mK3PcieReg[Index].PhyIndex[I] = Res->PhyIndex[I];
   }
 
-  DEBUG ((DEBUG_INFO, "%a: Ctrl%u PortId%u app=0x%x phy_ahb=0x%x mgmt=0x%x phys=%u\n",
-          __func__,
-          Index,
-          mK3PcieReg[Index].PortId,
-          mK3PcieReg[Index].Ctrl,
-          mK3PcieReg[Index].PhyAhb,
-          mK3PcieReg[Index].Mgmt,
-          mK3PcieReg[Index].NumPhys));
+  DEBUG ((
+    DEBUG_INFO,
+    "%a: Ctrl%u PortId%u app=0x%x phy_ahb=0x%x mgmt=0x%x phys=%u\n",
+    __func__,
+    Index,
+    mK3PcieReg[Index].PortId,
+    mK3PcieReg[Index].Ctrl,
+    mK3PcieReg[Index].PhyAhb,
+    mK3PcieReg[Index].Mgmt,
+    mK3PcieReg[Index].NumPhys
+    ));
 
   return EFI_SUCCESS;
 }
@@ -297,6 +328,43 @@ K3PciePhyAhbWrite32 (
   )
 {
   MmioWrite32 (mK3PcieReg[Port].PhyAhb + Offset, Value);
+}
+
+STATIC
+VOID
+K3PciePrepareMsiWrapper (
+  IN UINT32  Port
+  )
+{
+  UINT32  Val;
+
+  /* Match k1_pcie_clear_irq_status() before Linux takes ownership. */
+  Val = K3PciePhyAhbRead32 (Port, K3_PHY_AHB_INTX_STATUS);
+  K3PciePhyAhbWrite32 (Port, K3_PHY_AHB_INTX_STATUS, Val);
+  Val = K3PciePhyAhbRead32 (Port, K3_PHY_AHB_MSI_STATUS);
+  K3PciePhyAhbWrite32 (Port, K3_PHY_AHB_MSI_STATUS, Val);
+  Val = K3PciePhyAhbRead32 (Port, K3_PHY_AHB_ADDR_INTR_STATUS);
+  K3PciePhyAhbWrite32 (Port, K3_PHY_AHB_ADDR_INTR_STATUS, Val);
+
+  /* MSI and top-level gates used by the native Linux start_link() path. */
+  /* Preserve existing PHY interrupt-enable bits, as done by Linux/U-Boot. */
+  Val  = K3PciePhyAhbRead32 (Port, K3_PHY_AHB_INTR_ENABLE);
+  Val |= K3_PHY_AHB_MSI_CTRL_INT;
+  K3PciePhyAhbWrite32 (Port, K3_PHY_AHB_INTR_ENABLE, Val);
+  Val  = K3PciePhyAhbRead32 (Port, K3_PHY_AHB_IRQ_EN);
+  Val |= K3_PHY_AHB_IRQ_ENABLE;
+  K3PciePhyAhbWrite32 (Port, K3_PHY_AHB_IRQ_EN, Val);
+
+  DEBUG ((
+    DEBUG_INFO,
+    "PCIe%u: MSI gates INTR_ENABLE=0x%08X IRQ_EN=0x%08X status(INTX/MSI/ADDR)=0x%08X/0x%08X/0x%08X\n",
+    Port,
+    K3PciePhyAhbRead32 (Port, K3_PHY_AHB_INTR_ENABLE),
+    K3PciePhyAhbRead32 (Port, K3_PHY_AHB_IRQ_EN),
+    K3PciePhyAhbRead32 (Port, K3_PHY_AHB_INTX_STATUS),
+    K3PciePhyAhbRead32 (Port, K3_PHY_AHB_MSI_STATUS),
+    K3PciePhyAhbRead32 (Port, K3_PHY_AHB_ADDR_INTR_STATUS)
+    ));
 }
 
 STATIC inline void
@@ -416,10 +484,11 @@ SetMaxLinkWidth (
   K3PcieDbiWrite32 (Port, PCIE_LINK_WIDTH_SPEED_CONTROL, Lwsc);
 
   /* Configure PCI Express Capability Link Capabilities register */
-  LnkCap  = K3PcieDbiRead32 (Port, PCIE_LINK_CAPABILITY + PCI_EXP_LNKCAP);
+  /* PCIE_LINK_CAPABILITY is the already-resolved LNKCAP DBI offset (0x7c). */
+  LnkCap  = K3PcieDbiRead32 (Port, PCIE_LINK_CAPABILITY);
   LnkCap &= ~PCI_EXP_LNKCAP_MLW_MASK;      // Clear Maximum Link Width
   LnkCap |= LnkCapWidth;                   // Set Maximum Link Width
-  K3PcieDbiWrite32 (Port, PCIE_LINK_CAPABILITY + PCI_EXP_LNKCAP, LnkCap);
+  K3PcieDbiWrite32 (Port, PCIE_LINK_CAPABILITY, LnkCap);
 
   DEBUG ((DEBUG_INFO, "SetMaxLinkWidth: Configured x%u lanes\n", NumLanes));
 }
@@ -481,43 +550,33 @@ IsLinkUp (
 
   /* Also read PCIE_PORT_DEBUG1 for debugging (not used for return value) */
   Debug1Val = K3PcieDbiRead32 (Port, PCIE_PORT_DEBUG1);
-  DEBUG ((DEBUG_VERBOSE,
-          "[PCIe%u] IsLinkUp: PHY_AHB=0x%08X [RDLH=%u SMLH=%u], DEBUG1=0x%08X [LINK_UP=%u IN_TRAINING=%u]\n",
-          Port, Val, (Val >> 12) & 1, (Val >> 1) & 1,
-          Debug1Val, (Debug1Val >> 4) & 1, (Debug1Val >> 29) & 1));
+  DEBUG ((
+    DEBUG_VERBOSE,
+    "[PCIe%u] IsLinkUp: PHY_AHB=0x%08X [RDLH=%u SMLH=%u], DEBUG1=0x%08X [LINK_UP=%u IN_TRAINING=%u]\n",
+    Port,
+    Val,
+    (Val >> 12) & 1,
+    (Val >> 1) & 1,
+    Debug1Val,
+    (Debug1Val >> 4) & 1,
+    (Debug1Val >> 29) & 1
+    ));
 
   return ((Val & RDLH_LINK_UP) && (Val & SMLH_LINK_UP));
 }
 
 /**
- * WaitLinkUp() - Wait for the link to come up
+ * PcieLinkStart() - Initiate link training without waiting for link-up.
  *
- * @regs_base: A pointer to the PCIe controller registers
+ * @Port:     PCIe port number.
+ * @CapSpeed: Target link speed.
  *
- * Return: 1 (true) for active line and 0 (false) for no link (timeout)
+ * The LTSSM is started here but the link comes up asynchronously in hardware.
+ * Callers poll IsLinkUp() afterwards so several ports can train concurrently
+ * instead of blocking on each one in turn.
  */
-STATIC INT32
-WaitLinkUp (
-  IN UINT32  Port
-  )
-{
-  INT32  Timeout;
-
-  Timeout = PCIE_LINK_UP_TIMEOUT_MS;
-  while (!IsLinkUp (Port)) {
-    if (Timeout <= 0) {
-      return 0;
-    }
-
-    gBS->Stall (1 * 1000);
-    Timeout--;
-  }
-
-  return 1;
-}
-
-INT32
-PcieLinkUp (
+STATIC VOID
+PcieLinkStart (
   IN UINT32  Port,
   IN UINT32  CapSpeed
   )
@@ -526,7 +585,7 @@ PcieLinkUp (
 
   if (IsLinkUp (Port)) {
     DEBUG ((DEBUG_INFO, "PCI Link already up before configuration!\n"));
-    return 1;
+    return;
   }
 
   /* DW pre link configurations */
@@ -538,30 +597,32 @@ PcieLinkUp (
   Val &= ~APP_HOLD_PHY_RST;
   K3PcieCtrlWrite32 (Port, PCIE_CLK_RESET_CTRL, Val);
 
+  /* Match Linux k1_pcie_start_link(): enable the wrapper immediately after
+   * LTSSM_EN, before waiting for link-up. */
+  K3PciePrepareMsiWrapper (Port);
+
   /* Debug: Print register values */
   DEBUG (
-         (DEBUG_INFO, "PCIE_CLK_RESET_CTRL after LTSSM_EN: 0x%x (prints 0x40000338)\n",
-          Val)
-         );
+    (DEBUG_INFO, "PCIE_CLK_RESET_CTRL after LTSSM_EN: 0x%x (prints 0x40000338)\n",
+     Val)
+    );
   Val = K3PcieDbiRead32 (Port, PCI_COMMAND_OFFSET);
   DEBUG ((DEBUG_INFO, "Command register before WaitLinkUp: 0x%04x\n", Val & 0xFFFF));
+}
 
-  /* Check that link was established */
-  if (!WaitLinkUp (Port)) {
-    Val = K3PcieDbiRead32 (Port, PCI_COMMAND_OFFSET);
-    DEBUG ((DEBUG_ERROR, "Link down, Command register: 0x%04x\n", Val & 0xFFFF));
-    return 0;
-  }
-
-  /* Debug: Check Command register after link up */
-  Val = K3PcieDbiRead32 (Port, PCI_COMMAND_OFFSET);
-  DEBUG ((DEBUG_INFO, "Command register after WaitLinkUp: 0x%04x\n", Val & 0xFFFF));
-
-  /*
-   * Link can be established in Gen 1. Still need to wait
-   * for MAC speed negotiation to complete.
-   * Check if link speed has stabilized before full wait.
-   */
+/**
+ * PcieLinkSpeedWait() - Wait for the negotiated link speed to stabilize.
+ *
+ * @Port: PCIe port number.
+ *
+ * The link can be established in Gen 1 first; wait until MAC speed negotiation
+ * has settled so consecutive reads report the same generation.
+ */
+STATIC VOID
+PcieLinkSpeedWait (
+  IN UINT32  Port
+  )
+{
   UINT32  InitialSpeed, CurrentSpeed;
   UINT32  StableCount   = 0;
   UINT32  CheckInterval = 10000;      // 10ms
@@ -579,9 +640,9 @@ PcieLinkUp (
       // If speed stable for 50ms, negotiation likely complete
       if (StableCount >= 5) {
         DEBUG (
-               (DEBUG_INFO, "Link speed stabilized at Gen%d after %dus\n",
-                CurrentSpeed, Elapsed)
-               );
+          (DEBUG_INFO, "Link speed stabilized at Gen%d after %dus\n",
+           CurrentSpeed, Elapsed)
+          );
         break;
       }
     } else {
@@ -589,8 +650,6 @@ PcieLinkUp (
       StableCount  = 0;
     }
   }
-
-  return 1;
 }
 
 /**
@@ -631,14 +690,23 @@ PcieResetSlot (
 
 STATIC
 VOID
-PcieHostInit (
+PcieHostSettle (
+  VOID
+  )
+{
+  /* Wait 100ms for power and clock stabilization.  Called once after PERST#
+   * has been asserted on every controller, so the settling time overlaps
+   * across ports instead of being paid per port. */
+  gBS->Stall (100 * 1000);
+}
+
+STATIC
+VOID
+PcieHostReleaseReset (
   IN UINT32  Port
   )
 {
   UINT32  Val;
-
-  /* Wait 100ms for power and clock stabilization */
-  gBS->Stall (100 * 1000);
 
   /* Deassert PERST# (drive high). */
   Val  = K3PcieCtrlRead32 (Port, PCIE_CTRL_LOGIC);
@@ -668,32 +736,32 @@ PcieEnableClock (
   AsciiSPrint (ClockName, sizeof (ClockName), "PCIE%d", PortId);
 
   Status = gBS->LocateProtocol (
-                   &gSpacemitSiliconClockCtrlProtocolGuid,
-                   NULL,
-                   (VOID **)&ClockCtrlProtocol
-                   );
+                  &gSpacemitSiliconClockCtrlProtocolGuid,
+                  NULL,
+                  (VOID **)&ClockCtrlProtocol
+                  );
   if (!EFI_ERROR (Status) && (ClockCtrlProtocol != NULL) &&
       (ClockCtrlProtocol->SetClockState != NULL))
   {
     ClockCtrlProtocol->SetClockState (
-                        ClockCtrlProtocol,
-                        ClockName,
-                        ENABLE_CLOCK
-                        );
+                         ClockCtrlProtocol,
+                         ClockName,
+                         ENABLE_CLOCK
+                         );
 
     Val = K3PcieCtrlRead32 (Port, PCIE_CLK_RESET_CTRL);
     DEBUG (
-           (DEBUG_INFO,
-            "PCIe%u: PCIE_CLK_RESET_CTRL(after ClockCtrl enable)=0x%08x\n",
-            PortId,
-            Val)
-           );
+      (DEBUG_INFO,
+       "PCIe%u: PCIE_CLK_RESET_CTRL(after ClockCtrl enable)=0x%08x\n",
+       PortId,
+       Val)
+      );
   } else {
     DEBUG (
-           (DEBUG_WARN,
-            "PCIe%d: ClockCtrl Protocol unavailable, falling back to direct register writes\n",
-            PortId)
-           );
+      (DEBUG_WARN,
+       "PCIe%d: ClockCtrl Protocol unavailable, falling back to direct register writes\n",
+       PortId)
+      );
   }
 }
 
@@ -732,21 +800,21 @@ PcieHwInit (
 //
 // K3 PCIe lane/port mux management.
 //
-#define PORTA_MODE_MASK          (BIT4 | BIT3)
-#define PORTA_MODE_X8            (0)
-#define PORTA_MODE_X4            (BIT4)
-#define PORTA_MODE_X2_PORTB_X2   (BIT4 | BIT3)
+#define PORTA_MODE_MASK         (BIT4 | BIT3)
+#define PORTA_MODE_X8           (0)
+#define PORTA_MODE_X4           (BIT4)
+#define PORTA_MODE_X2_PORTB_X2  (BIT4 | BIT3)
 
-#define PORTC_LANE_MASK          (BIT4 | BIT2 | BIT1)
-#define PORTC_MODE_X2            (BIT4 | (0))
-#define PORTC_MODE_X1_PHY2       (BIT4 | BIT1)
-#define PORTC_MODE_X1_PHY3       (BIT4 | BIT2)
+#define PORTC_LANE_MASK     (BIT4 | BIT2 | BIT1)
+#define PORTC_MODE_X2       (BIT4 | (0))
+#define PORTC_MODE_X1_PHY2  (BIT4 | BIT1)
+#define PORTC_MODE_X1_PHY3  (BIT4 | BIT2)
 
-#define PORTD_LANE_MASK          (BIT4 | BIT0)
-#define PORTD_MODE_PCIE          (BIT4 | (0))
+#define PORTD_LANE_MASK  (BIT4 | BIT0)
+#define PORTD_MODE_PCIE  (BIT4 | (0))
 
-#define PORTE_LANE_MASK          (BIT4)
-#define PORTE_MODE_PCIE          (BIT4)
+#define PORTE_LANE_MASK  (BIT4)
+#define PORTE_MODE_PCIE  (BIT4)
 
 STATIC
 INT32
@@ -801,18 +869,18 @@ K3PcieMapLanes (
   IN UINT32  Port
   )
 {
-  UINT32      PortId;
-  UINT32      NumLanes;
-  UINT32      Mask;
-  UINT32      Val;
-  UINT32      Tmp;
+  UINT32  PortId;
+  UINT32  NumLanes;
+  UINT32  Mask;
+  UINT32  Val;
+  UINT32  Tmp;
 
   ASSERT (mK3PcieReg != NULL);
   if (mK3PcieReg[Port].Mgmt == 0) {
     return EFI_SUCCESS;
   }
 
-  PortId = mK3PcieReg[Port].PortId;
+  PortId   = mK3PcieReg[Port].PortId;
   NumLanes = (mDwPcies[Port] != NULL) ? mDwPcies[Port]->NumLanes : 0;
   if (NumLanes == 0) {
     NumLanes = 1;
@@ -830,6 +898,7 @@ K3PcieMapLanes (
         if (mDwPcies[Port] != NULL) {
           mDwPcies[Port]->NumLanes = 2;
         }
+
         // when Port A is forced to x2, only init one PHY.
         if (mK3PcieReg[Port].NumPhys > 1) {
           mK3PcieReg[Port].NumPhys = 1;
@@ -843,6 +912,7 @@ K3PcieMapLanes (
       } else {
         return EFI_INVALID_PARAMETER;
       }
+
       break;
 
     case 1:
@@ -866,6 +936,7 @@ K3PcieMapLanes (
       } else {
         return EFI_INVALID_PARAMETER;
       }
+
       break;
 
     case 3:
@@ -875,6 +946,7 @@ K3PcieMapLanes (
       } else {
         return EFI_INVALID_PARAMETER;
       }
+
       break;
 
     case 4:
@@ -884,6 +956,7 @@ K3PcieMapLanes (
       } else {
         return EFI_INVALID_PARAMETER;
       }
+
       break;
 
     default:
@@ -929,19 +1002,20 @@ PhyWrite32 (
 STATIC
 VOID
 PhyModBit (
-  IN UINT64  Base,
-  IN UINT32  Offset,
-  IN UINT32  Mask,
-  IN BOOLEAN Set
+  IN UINT64   Base,
+  IN UINT32   Offset,
+  IN UINT32   Mask,
+  IN BOOLEAN  Set
   )
 {
   UINT32  Value;
 
-  Value = PhyRead32 (Base, Offset);
+  Value  = PhyRead32 (Base, Offset);
   Value &= ~Mask;
   if (Set) {
     Value |= Mask;
   }
+
   PhyWrite32 (Base, Offset, Value);
 }
 
@@ -956,9 +1030,9 @@ InitX1Phy (
   INT32   Id;
   INT32   Lsh;
 
-#ifndef PCIE_100M_REF_CLK
+ #ifndef PCIE_100M_REF_CLK
   // select 24Mhz refclock input pll_reg2[7:4]=2
-  RdData = PhyRead32 (PhyBase, (0x16 << 2));
+  RdData  = PhyRead32 (PhyBase, (0x16 << 2));
   RdData &= 0xffff0fff;
   RdData |= 0x00002000;
   PhyWrite32 (PhyBase, (0x16 << 2), RdData);
@@ -966,14 +1040,14 @@ InitX1Phy (
   PhyModBit (PhyBase, (0x17 << 2), (0x1 << 21), FALSE);
   PhyModBit (PhyBase, (0x14 << 2), 0x3, FALSE);
 
-#ifdef PCIE_REF_CLK_OUTPUT
+ #ifdef PCIE_REF_CLK_OUTPUT
   PhyModBit (PhyBase, (0x17 << 2), (0x1 << 20), TRUE);
   PhyWrite32 (PhyBase, (0x14 << 2), 0x00006505);
-#endif
-#endif
+ #endif
+ #endif
 
   // pll_reg1 of lane0, disable ssc pll_reg4[3:0]=4'h0
-  RdData = PhyRead32 (PhyBase, (0x16 << 2));
+  RdData  = PhyRead32 (PhyBase, (0x16 << 2));
   RdData &= 0xf0ffffff;
   PhyWrite32 (PhyBase, (0x16 << 2), RdData);
 
@@ -986,8 +1060,8 @@ InitX1Phy (
 
   // rx_reg 0~3 packed into 0x60
   for (Id = 0; Id < 4; Id++) {
-    RdData = PhyRead32 (PhyBase, 0x60);
-    Lsh = Id * 8;
+    RdData  = PhyRead32 (PhyBase, 0x60);
+    Lsh     = Id * 8;
     RdData &= ~(0xffU << Lsh);
     RdData |= (RxRegs[Id] << Lsh);
     PhyWrite32 (PhyBase, 0x60, RdData);
@@ -995,8 +1069,8 @@ InitX1Phy (
 
   // rx_reg 4~6 packed into 0x64
   for (Id = 4; Id < 7; Id++) {
-    RdData = PhyRead32 (PhyBase, 0x64);
-    Lsh = (Id - 4) * 8;
+    RdData  = PhyRead32 (PhyBase, 0x64);
+    Lsh     = (Id - 4) * 8;
     RdData &= ~(0xffU << Lsh);
     RdData |= (RxRegs[Id] << Lsh);
     PhyWrite32 (PhyBase, 0x64, RdData);
@@ -1019,9 +1093,9 @@ InitX2Phy (
   INT32   Lsh;
   UINT64  LaneBase;
 
-#ifndef PCIE_100M_REF_CLK
+ #ifndef PCIE_100M_REF_CLK
   // select 24Mhz refclock input pll_reg2[7:4]=2
-  RdData = PhyRead32 (PhyBase, (0x16 << 2));
+  RdData  = PhyRead32 (PhyBase, (0x16 << 2));
   RdData &= 0xffff0fff;
   RdData |= 0x00002000;
   PhyWrite32 (PhyBase, (0x16 << 2), RdData);
@@ -1031,14 +1105,14 @@ InitX2Phy (
     PhyModBit (PhyBase + (0x400 * I), (0x14 << 2), 0x3, FALSE);
   }
 
-#ifdef PCIE_REF_CLK_OUTPUT
+ #ifdef PCIE_REF_CLK_OUTPUT
   PhyModBit (PhyBase, (0x17 << 2), (0x1 << 20), TRUE);
   PhyWrite32 (PhyBase, (0x14 << 2), 0x00006505);
-#endif
-#endif
+ #endif
+ #endif
 
   // pll_reg1 of lane0, disable ssc pll_reg4[3:0]=4'h0
-  RdData = PhyRead32 (PhyBase, (0x16 << 2));
+  RdData  = PhyRead32 (PhyBase, (0x16 << 2));
   RdData &= 0xf0ffffff;
   PhyWrite32 (PhyBase, (0x16 << 2), RdData);
 
@@ -1055,16 +1129,16 @@ InitX2Phy (
     LaneBase = PhyBase + (0x400 * I);
 
     for (Id = 0; Id < 4; Id++) {
-      RdData = PhyRead32 (LaneBase, 0x60);
-      Lsh = Id * 8;
+      RdData  = PhyRead32 (LaneBase, 0x60);
+      Lsh     = Id * 8;
       RdData &= ~(0xffU << Lsh);
       RdData |= (RxRegs[Id] << Lsh);
       PhyWrite32 (LaneBase, 0x60, RdData);
     }
 
     for (Id = 4; Id < 7; Id++) {
-      RdData = PhyRead32 (LaneBase, 0x64);
-      Lsh = (Id - 4) * 8;
+      RdData  = PhyRead32 (LaneBase, 0x64);
+      Lsh     = (Id - 4) * 8;
       RdData &= ~(0xffU << Lsh);
       RdData |= (RxRegs[Id] << Lsh);
       PhyWrite32 (LaneBase, 0x64, RdData);
@@ -1093,6 +1167,7 @@ WaitPhyPllLock (
     if (RdData & 0x1) {
       return EFI_SUCCESS;
     }
+
     gBS->Stall (1);
   }
 
@@ -1135,11 +1210,11 @@ SpacemitPciePhyPowerOn (
 
   if (!RdData) {
     DEBUG ((DEBUG_WARN, "rcal timeout, trim override\n"));
-    RdData = PhyRead32 (ApbSpareBase, APB_SPARE32_REG_OFF);
+    RdData  = PhyRead32 (ApbSpareBase, APB_SPARE32_REG_OFF);
     RdData |= (0xaU << 20) | (0x6U << 24) | (0x7U << 28);
     PhyWrite32 (ApbSpareBase, APB_SPARE32_REG_OFF, RdData);
 
-    RdData = PhyRead32 (ApbSpareBase, APB_SPARE32_REG_OFF);
+    RdData  = PhyRead32 (ApbSpareBase, APB_SPARE32_REG_OFF);
     RdData |= (0x1U << 31);
     PhyWrite32 (ApbSpareBase, APB_SPARE32_REG_OFF, RdData);
   }
@@ -1163,7 +1238,7 @@ PciePhyInit (
   EFI_STATUS                      Status;
   UINT32                          Val;
   UINT32                          I;
-    UINT64  ApbAddr;
+  UINT64                          ApbAddr;
 
   ASSERT (mK3PcieReg != NULL);
 
@@ -1181,13 +1256,18 @@ PciePhyInit (
   // Lane mux management must be configured before PHY init/power-on.
   Status = K3PcieMapLanes (Port);
   if (EFI_ERROR (Status)) {
-    DEBUG ((DEBUG_WARN, "PciePhyInit: skip controller %u (PortId %u): map lanes failed: %r\n",
-            Port, mK3PcieReg[Port].PortId, Status));
+    DEBUG ((
+      DEBUG_WARN,
+      "PciePhyInit: skip controller %u (PortId %u): map lanes failed: %r\n",
+      Port,
+      mK3PcieReg[Port].PortId,
+      Status
+      ));
     return Status;
   }
 
-    ApbAddr  = 0xD4090178ULL;  // Hardcoded ApbSpareBase
-    MapRegToGcdMmioSpace (ApbAddr, sizeof (UINT32) * 2);
+  ApbAddr = 0xD4090178ULL;     // Hardcoded ApbSpareBase
+  MapRegToGcdMmioSpace (ApbAddr, sizeof (UINT32) * 2);
 
   for (I = 0; I < mK3PcieReg[Port].NumPhys; I++) {
     UINT32  PhyIndex;
@@ -1212,8 +1292,15 @@ PciePhyInit (
 
     MapRegToGcdMmioSpace (PhyAddr, SIZE_4KB);
 
-    DEBUG ((DEBUG_INFO, "PciePhyInit: Port%u -> phy%u@0x%lx lanes=%u apb_spare@0x%lx\n",
-            Port, PhyIndex, PhyAddr, NumLanes, ApbAddr));
+    DEBUG ((
+      DEBUG_INFO,
+      "PciePhyInit: Port%u -> phy%u@0x%lx lanes=%u apb_spare@0x%lx\n",
+      Port,
+      PhyIndex,
+      PhyAddr,
+      NumLanes,
+      ApbAddr
+      ));
 
     Status = SpacemitPciePhyInit (ApbAddr);
     if (EFI_ERROR (Status)) {
@@ -1251,11 +1338,18 @@ PcieSetRCMode (
 
   /* Set RC mode and enable auxiliary power detection (K3 specific) */
   Val = K3PcieCtrlRead32 (Port, PCIE_CLK_RESET_CTRL);
-  // Val |= DEVICE_TYPE_RC;      // BIT31: 0=RC, 1=EP
-  Val |= PCIE_AUX_PWR_DET;       // BIT9: K3 specific, auxiliary power detection
+  // K3 uses the opposite encoding from K1: bit31=0 is RC and bit31=1 is EP.
+  // Keep DEVICE_TYPE_RC clear, matching both U-Boot and Linux's K3 branch.
+  Val &= ~DEVICE_TYPE_RC;
+  Val |= PCIE_AUX_PWR_DET;
   K3PcieCtrlWrite32 (Port, PCIE_CLK_RESET_CTRL, Val);
 
-  DEBUG ((DEBUG_INFO, "Set RC mode with AUX_PWR_DET (Port %d)\n", Port));
+  DEBUG ((
+    DEBUG_INFO,
+    "Set RC mode with AUX_PWR_DET (K3 bit31=0, Port %d), ctrl=0x%08x\n",
+    Port,
+    Val
+    ));
 
   /* Ignore PERSTN input (K3: BIT31, K1 was BIT2) */
   Val  = K3PcieCtrlRead32 (Port, PCIE_CTRL_LOGIC);
@@ -1328,23 +1422,23 @@ PcieInitId (
 }
 
 /**
-  Obtain resources and perform a low-level PCIE controllers
-  configuration.
+  First phase of PCIE controller init for one port: hardware and PHY bring-up,
+  RC mode and PERST# assertion.  This phase has no long delays and is run for
+  every enabled port before any link training starts, so the subsequent PERST#
+  settling and link training overlap across ports.
 
   @param [in]  Port             PCIE root complex port number.
 
-  @retval EFI_SUCEESS       PCIE configuration successful.
-  @retval Other             Return error status.
+  @retval EFI_SUCCESS           Pre-train configuration successful.
+  @retval Other                 Return error status.
 
 **/
 EFI_STATUS
 EFIAPI
-K3PciHostBridgeInit (
+K3PciHostBridgePreTrain (
   UINTN  Port
   )
 {
-  UINT32      Val;
-  UINT32      CapSpeed;
   EFI_STATUS  Status;
 
   ASSERT (Port < mDwPciesCount);
@@ -1357,63 +1451,179 @@ K3PciHostBridgeInit (
   if (EFI_ERROR (Status)) {
     return Status;
   }
+
   PcieSetRCMode (Port);
   PcieResetSlot (Port);
-  PcieHostInit (Port);
+
+  return EFI_SUCCESS;
+}
+
+/**
+  Second phase of PCIE controller init for one port: release PERST#, configure
+  the root complex and kick off link training.  The link is polled afterwards
+  by K3PcieWaitLinks() so all ports train concurrently.
+
+  @param [in]  Port             PCIE root complex port number.
+
+  @retval EFI_SUCCESS           Start configuration successful.
+  @retval Other                 Return error status.
+
+**/
+EFI_STATUS
+EFIAPI
+K3PciHostBridgeStartLink (
+  UINTN  Port
+  )
+{
+  UINT32  Val;
+  UINT32  CapSpeed;
+
+  ASSERT (Port < mDwPciesCount);
+  ASSERT (mDwPcies != NULL);
+  ASSERT (mDwPcies[Port] != NULL);
+  ASSERT (mK3PcieReg != NULL);
+
+  PcieHostReleaseReset (Port);
   PcieEqPreset (Port);
   PcieSetupHost (Port);
   PcieInitId (Port);
+  // Match the Linux SpacemiT workaround for NVMe devices which lose
+  // completions after entering ASPM L1.  Clear L1 advertisement on the root
+  // port before Linux enumerates the endpoint.
+  PcieDbiWriteEnable (Port, TRUE);
+  Val  = K3PcieDbiRead32 (Port, K3_PCIE_LNKCAP_OFFSET);
+  Val &= ~K3_PCIE_LNKCAP_ASPM_L1;
+  K3PcieDbiWrite32 (Port, K3_PCIE_LNKCAP_OFFSET, Val);
+  PcieDbiWriteEnable (Port, FALSE);
+
+  // Match the Linux SpacemiT PCIe driver's MSI/coherency setup.  This is a
+  // DBI read-only-protected register, so temporarily enable DBI writes.
+  PcieDbiWriteEnable (Port, TRUE);
+  Val  = K3PcieDbiRead32 (Port, K3_PCIE_COHERENCY_CONTROL_3_OFF);
+  Val |= K3_PCIE_COHERENCY_CONTROL_3_MASK;
+  K3PcieDbiWrite32 (Port, K3_PCIE_COHERENCY_CONTROL_3_OFF, Val);
+  PcieDbiWriteEnable (Port, FALSE);
+  DEBUG ((
+    DEBUG_INFO,
+    "PCIe%u: Coherency Control 3=0x%08X\n",
+    (UINT32)Port,
+    K3PcieDbiRead32 (Port, K3_PCIE_COHERENCY_CONTROL_3_OFF)
+    ));
 
   CapSpeed = mDwPcies[Port]->MaxLinkSpeed;
   if ((CapSpeed < LINK_SPEED_GEN_1) || (CapSpeed > LINK_SPEED_GEN_3)) {
     CapSpeed = LINK_SPEED_GEN_3;
   }
 
-  if (!PcieLinkUp (Port, CapSpeed)) {
-    DEBUG ((DEBUG_ERROR, "%a: PCIE-%d: Link down\n", __FUNCTION__, Port));
-  } else {
-    DEBUG (
-           (DEBUG_INFO, "%a: PCIE-%d: Link up (Gen%d-x%d)\n", __FUNCTION__, Port,
-            GetLinkSpeed (Port), GetLinkWidth (Port))
-           );
-  }
-
-  /* Final verification: Check Command register after all initialization */
-  Val = K3PcieDbiRead32 (Port, PCI_COMMAND_OFFSET);
-  DEBUG ((DEBUG_INFO, "[PCIe] === FINAL CHECK ===\n"));
-  DEBUG ((DEBUG_INFO, "[PCIe] Command Reg final value: 0x%04X\n", Val & 0xFFFF));
-  DEBUG ((DEBUG_INFO, "[PCIe]   BIT0 IO Space:      %d\n", (Val & PCI_COMMAND_IO) ? 1 : 0));
-  DEBUG (
-         (DEBUG_INFO, "[PCIe]   BIT1 Memory Space:  %d %s\n",
-          (Val & PCI_COMMAND_MEMORY) ? 1 : 0,
-          (Val & PCI_COMMAND_MEMORY) ? "OK" : "MISSING (REQUIRED)")
-         );
-  DEBUG (
-         (DEBUG_INFO, "[PCIe]   BIT2 Bus Master:    %d %s\n",
-          (Val & PCI_COMMAND_MASTER) ? 1 : 0,
-          (Val & PCI_COMMAND_MASTER) ? "OK" : "MISSING (REQUIRED)")
-         );
-  DEBUG ((DEBUG_INFO, "[PCIe]   BIT8 SERR# Enable:  %d\n", (Val & PCI_COMMAND_SERR) ? 1 : 0));
-
-  if ((Val & (PCI_COMMAND_MEMORY | PCI_COMMAND_MASTER)) !=
-      (PCI_COMMAND_MEMORY | PCI_COMMAND_MASTER))
-  {
-    DEBUG (
-           (DEBUG_ERROR,
-            "[PCIe] CRITICAL: Command register not properly configured!\n")
-           );
-    DEBUG (
-           (DEBUG_ERROR,
-            "[PCIe] Device will NOT work without Memory Space and Bus Master!\n")
-           );
-  }
+  PcieLinkStart (Port, CapSpeed);
 
   return EFI_SUCCESS;
 }
 
 /**
-  Decide whether to split PortA lanes with PortB by reading the optional device-detect GPIO.
-  If the GPIO read fails (or PortB is disabled), default to no split.
+  Wait for all initialized ports to finish link training concurrently.
+
+  Polls IsLinkUp() on every port in a single loop so the per-port timeout is
+  shared instead of being paid serially per port (an empty port otherwise
+  blocks for PCIE_LINK_UP_TIMEOUT_MS).  Ports that came up then wait for their
+  negotiated speed to stabilize.
+**/
+STATIC
+VOID
+K3PcieWaitLinks (
+  VOID
+  )
+{
+  BOOLEAN  LinkDone[K3_PCIE_MAX_PORTS];
+  BOOLEAN  LinkUp[K3_PCIE_MAX_PORTS];
+  INT32    TimeoutMs[K3_PCIE_MAX_PORTS];
+  UINTN    Index;
+  UINTN    Remaining;
+  UINT32   Val;
+
+  Remaining = 0;
+  for (Index = 0; Index < mDwPciesCount; Index++) {
+    LinkDone[Index]  = (mDwPcies[Index] == NULL);
+    LinkUp[Index]    = FALSE;
+    TimeoutMs[Index] = PCIE_LINK_UP_TIMEOUT_MS;
+    if (!LinkDone[Index]) {
+      Remaining++;
+    }
+  }
+
+  while (Remaining > 0) {
+    for (Index = 0; Index < mDwPciesCount; Index++) {
+      if (LinkDone[Index]) {
+        continue;
+      }
+
+      if (IsLinkUp ((UINT32)Index)) {
+        LinkDone[Index] = TRUE;
+        LinkUp[Index]   = TRUE;
+        Remaining--;
+        DEBUG (
+          (DEBUG_INFO, "%a: PCIE-%d: Link up (Gen%d-x%d)\n", __FUNCTION__, Index,
+           GetLinkSpeed ((UINT32)Index), GetLinkWidth ((UINT32)Index))
+          );
+      } else if (--TimeoutMs[Index] <= 0) {
+        LinkDone[Index] = TRUE;
+        LinkUp[Index]   = FALSE;
+        Remaining--;
+        DEBUG ((DEBUG_ERROR, "%a: PCIE-%d: Link down\n", __FUNCTION__, Index));
+      }
+    }
+
+    if (Remaining > 0) {
+      gBS->Stall (1 * 1000);
+    }
+  }
+
+  for (Index = 0; Index < mDwPciesCount; Index++) {
+    if (!LinkUp[Index]) {
+      continue;
+    }
+
+    PcieLinkSpeedWait ((UINT32)Index);
+
+    /* Final verification: Check Command register after all initialization */
+    Val = K3PcieDbiRead32 ((UINT32)Index, PCI_COMMAND_OFFSET);
+    DEBUG ((DEBUG_INFO, "[PCIe] === FINAL CHECK ===\n"));
+    DEBUG ((DEBUG_INFO, "[PCIe] Command Reg final value: 0x%04X\n", Val & 0xFFFF));
+    DEBUG ((DEBUG_INFO, "[PCIe]   BIT0 IO Space:      %d\n", (Val & PCI_COMMAND_IO) ? 1 : 0));
+    DEBUG (
+      (DEBUG_INFO, "[PCIe]   BIT1 Memory Space:  %d %s\n",
+       (Val & PCI_COMMAND_MEMORY) ? 1 : 0,
+       (Val & PCI_COMMAND_MEMORY) ? "OK" : "MISSING (REQUIRED)")
+      );
+    DEBUG (
+      (DEBUG_INFO, "[PCIe]   BIT2 Bus Master:    %d %s\n",
+       (Val & PCI_COMMAND_MASTER) ? 1 : 0,
+       (Val & PCI_COMMAND_MASTER) ? "OK" : "MISSING (REQUIRED)")
+      );
+    DEBUG ((DEBUG_INFO, "[PCIe]   BIT8 SERR# Enable:  %d\n", (Val & PCI_COMMAND_SERR) ? 1 : 0));
+
+    if ((Val & (PCI_COMMAND_MEMORY | PCI_COMMAND_MASTER)) !=
+        (PCI_COMMAND_MEMORY | PCI_COMMAND_MASTER))
+    {
+      DEBUG (
+        (DEBUG_ERROR,
+         "[PCIe] CRITICAL: Command register not properly configured!\n")
+        );
+      DEBUG (
+        (DEBUG_ERROR,
+         "[PCIe] Device will NOT work without Memory Space and Bus Master!\n")
+        );
+    }
+  }
+}
+
+/**
+  Decide whether Port A shares its lanes with Port B.
+
+  A configured board GPIO selects the split dynamically.  If no GPIO is
+  configured, an enabled Port B means that the board uses a static split.
+  If Port B is disabled or a configured GPIO cannot be read, keep Port A in
+  the unsplit layout.
 **/
 STATIC
 VOID
@@ -1444,36 +1654,114 @@ K3PcieInitPortABSplitPolicy (
   if (PortBIndex < 0) {
     goto Done;
   }
+
   if (!PortEnabled[PortBIndex]) {
     goto Done;
   }
 
-  if (mK3PcieReg[PortAIndex].DeviceDetectGpio != 0) {
+  if (mK3PcieReg[PortAIndex].PortABDetectGpio != MAX_UINT32) {
     Status = gBS->LocateProtocol (&gEmbeddedGpioProtocolGuid, NULL, (VOID **)&Gpio);
     if (EFI_ERROR (Status)) {
       goto Done;
     }
+
     if (Gpio == NULL) {
       goto Done;
     }
-    DetectPin = (EMBEDDED_GPIO_PIN)mK3PcieReg[PortAIndex].DeviceDetectGpio;
-    Gpio->Set (Gpio, DetectPin, GPIO_MODE_INPUT);
-    Status = Gpio->Get (Gpio, DetectPin, &Value);
+
+    DetectPin = (EMBEDDED_GPIO_PIN)mK3PcieReg[PortAIndex].PortABDetectGpio;
+    Status    = Gpio->Set (Gpio, DetectPin, GPIO_MODE_INPUT);
     if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "K3Pcie: GPIO%u input setup failed: %r\n", DetectPin, Status));
       goto Done;
     }
-    if (mK3PcieReg[PortAIndex].DeviceDetectActive != 0) {
+
+    Status = Gpio->Get (Gpio, DetectPin, &Value);
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "K3Pcie: GPIO%u read failed: %r\n", DetectPin, Status));
+      goto Done;
+    }
+
+    if (mK3PcieReg[PortAIndex].PortABDetectActive != 0) {
       mPortABSplitEnabled = (Value != 0);
     } else {
       mPortABSplitEnabled = (Value == 0);
     }
+
+    DEBUG ((
+      DEBUG_INFO,
+      "K3Pcie: GPIO%u raw=%u active=%u -> PortA/B split %a\n",
+      DetectPin,
+      (UINT32)Value,
+      mK3PcieReg[PortAIndex].PortABDetectActive,
+      mPortABSplitEnabled ? "ENABLED" : "DISABLED"
+      ));
   } else {
     mPortABSplitEnabled = TRUE;
   }
 
 Done:
+  {
+    if (mPortABSplitReadyHandle == NULL) {
+      (VOID)gBS->InstallProtocolInterface (
+                   &mPortABSplitReadyHandle,
+                   &gSpacemitK3PciePortABSplitReadyProtocolGuid,
+                   EFI_NATIVE_INTERFACE,
+                   &mPortABSplitEnabled
+                   );
+    }
+  }
   DEBUG ((DEBUG_INFO, "K3Pcie: PortA/B split %a\n", mPortABSplitEnabled ? "ENABLED" : "DISABLED"));
 }
+
+STATIC
+VOID
+K3PcieHostBridgeReleaseResources (
+  VOID
+  )
+{
+  UINTN  Index;
+
+  DwPcieRootPortArrayDeinit ();
+
+  if (mDwPcies != NULL) {
+    for (Index = 0; Index < mDwPciesCount; Index++) {
+      if (mDwPcies[Index] == NULL) {
+        continue;
+      }
+
+      DwPcieFreeInstance (mDwPcies[Index]);
+      mDwPcies[Index] = NULL;
+    }
+
+    FreePool (mDwPcies);
+    mDwPcies = NULL;
+  }
+
+  mDwPciesCount = 0;
+
+  if (mK3PcieReg != NULL) {
+    FreePool (mK3PcieReg);
+    mK3PcieReg = NULL;
+  }
+}
+
+STATIC
+VOID
+K3PcieHostBridgeFatalCleanup (
+  IN PCI_ROOT_BRIDGE_RESOURCE_CONFIG_ARRAY  *RootBridgeResourceConfigs
+  )
+{
+  UINTN  Index;
+
+  for (Index = 0; Index < RootBridgeResourceConfigs->ArrayNum; Index++) {
+    RootBridgeResourceConfigs->ArrayData[Index].IsEnabled = FALSE;
+  }
+
+  mPcieHostReadyMask = 0;
+  K3PcieHostBridgeReleaseResources ();
+}
+
 /**
   Constructor to configure K1 PCI Host Bridge.
 
@@ -1497,6 +1785,10 @@ K3PcieHostBridgeLibConstructor (
   UINTN                                  SegMax                     = 0;
   UINTN                                  Index;
 
+  if (mPcieHostReadyMaskHandle != NULL) {
+    return EFI_ALREADY_STARTED;
+  }
+
   DwPcieControllerConfigs =
     (DW_PCIE_CONTROLLER_CONFIGS *)PcdGetPtr (PcdDwPcieControllerConfigTable);
   if (DwPcieControllerConfigs == NULL) {
@@ -1505,13 +1797,13 @@ K3PcieHostBridgeLibConstructor (
   }
 
   DEBUG (
-         (DEBUG_INFO, "(%a) PCD Num=%u, Data[0].DbiBase=0x%lx\n", __func__,
-          DwPcieControllerConfigs->Num, DwPcieControllerConfigs->Data[0].Reg.DbiBase)
-         );
+    (DEBUG_INFO, "(%a) PCD Num=%u, Data[0].DbiBase=0x%lx\n", __func__,
+     DwPcieControllerConfigs->Num, DwPcieControllerConfigs->Data[0].Reg.DbiBase)
+    );
 
   RootBridgeResourceConfigs = (PCI_ROOT_BRIDGE_RESOURCE_CONFIG_ARRAY *)PcdGetPtr (
-                                                                                  PcdBoardPciRootBridgeResourceConfigTable
-                                                                                  );
+                                                                         PcdBoardPciRootBridgeResourceConfigTable
+                                                                         );
   if (RootBridgeResourceConfigs == NULL) {
     DEBUG ((DEBUG_ERROR, "(%a) Root Bridge resource configs not found\n", __func__));
     return EFI_UNSUPPORTED;
@@ -1523,11 +1815,11 @@ K3PcieHostBridgeLibConstructor (
   //
   if (DwPcieControllerConfigs->Num != RootBridgeResourceConfigs->ArrayNum) {
     DEBUG (
-           (DEBUG_ERROR,
-            "(%a) DwPcieControllerConfigs->Num should be equal to "
-            "RootBridgeResourceConfigs->ArrayNum\n",
-            __func__)
-           );
+      (DEBUG_ERROR,
+       "(%a) DwPcieControllerConfigs->Num should be equal to "
+       "RootBridgeResourceConfigs->ArrayNum\n",
+       __func__)
+      );
     return EFI_UNSUPPORTED;
   }
 
@@ -1585,16 +1877,23 @@ K3PcieHostBridgeLibConstructor (
   }
 
   for (Index = 0; Index < mDwPciesCount; Index++) {
-    DEBUG ((DEBUG_INFO, "K3Pcie: Processing Index %u, IsEnabled=%d, ControllerMode=%d\n",
-            Index,
-            PortEnabled[Index],
-            DwPcieControllerConfigs->Data[Index].ControllerMode));
+    DEBUG ((
+      DEBUG_INFO,
+      "K3Pcie: Processing Index %u, IsEnabled=%d, ControllerMode=%d\n",
+      Index,
+      PortEnabled[Index],
+      DwPcieControllerConfigs->Data[Index].ControllerMode
+      ));
     if (!PortEnabled[Index] ||
         (DwPcieControllerConfigs->Data[Index].ControllerMode !=
          DW_PCIE_CONTROLLER_MODE_RC))
     {
-      DEBUG ((DEBUG_INFO, "K3Pcie: skip Index %u (IsEnabled=%d or not RC mode)\n",
-              Index, PortEnabled[Index]));
+      DEBUG ((
+        DEBUG_INFO,
+        "K3Pcie: skip Index %u (IsEnabled=%d or not RC mode)\n",
+        Index,
+        PortEnabled[Index]
+        ));
       continue;
     }
 
@@ -1607,24 +1906,24 @@ K3PcieHostBridgeLibConstructor (
     mDwPcies[Index] = DwPcieAllocateInstance (Index);
     if (mDwPcies[Index] == NULL) {
       DEBUG (
-             (DEBUG_ERROR, "(%a) DwPcies[%u]: Failed to allocate instance\n",
-              __func__, Index)
-             );
+        (DEBUG_ERROR, "(%a) DwPcies[%u]: Failed to allocate instance\n",
+         __func__, Index)
+        );
       continue;
     }
 
     Status = DwPcieGetConfigs (
-                                  mDwPcies[Index],
-                                  &DwPcieControllerConfigs->Data[Index],
-                                  &RootBridgeResourceConfigs->ArrayData[Index],
-                                  NULL
-                                  );
+               mDwPcies[Index],
+               &DwPcieControllerConfigs->Data[Index],
+               &RootBridgeResourceConfigs->ArrayData[Index],
+               NULL
+               );
     if (EFI_ERROR (Status)) {
       DEBUG (
-             (DEBUG_ERROR,
-              "(%a) DwPcies[%u]: Failed to init DW PCIe controller resources\n",
-              __func__, Index)
-             );
+        (DEBUG_ERROR,
+         "(%a) DwPcies[%u]: Failed to init DW PCIe controller resources\n",
+         __func__, Index)
+        );
       DwPcieFreeInstance (mDwPcies[Index]);
       mDwPcies[Index] = NULL;
       continue;
@@ -1637,12 +1936,35 @@ K3PcieHostBridgeLibConstructor (
       mDwPcies[Index]->NumLanes = 2;
     }
 
-    Status = K3PciHostBridgeInit (Index);
+    Status = K3PciHostBridgePreTrain (Index);
     if (EFI_ERROR (Status)) {
       DEBUG (
-             (DEBUG_ERROR, "(%a) DwPcies[%u]: Failed to init DW PCIe controller\n",
-              __func__, Index)
-             );
+        (DEBUG_ERROR, "(%a) DwPcies[%u]: Failed to init DW PCIe controller\n",
+         __func__, Index)
+        );
+      DwPcieFreeInstance (mDwPcies[Index]);
+      mDwPcies[Index] = NULL;
+      continue;
+    }
+  }
+
+  //
+  // PERST# has now been asserted on every enabled port.  Pay the power/clock
+  // settling time once for all ports instead of per port.
+  //
+  PcieHostSettle ();
+
+  for (Index = 0; Index < mDwPciesCount; Index++) {
+    if (mDwPcies[Index] == NULL) {
+      continue;
+    }
+
+    Status = K3PciHostBridgeStartLink (Index);
+    if (EFI_ERROR (Status)) {
+      DEBUG (
+        (DEBUG_ERROR, "(%a) DwPcies[%u]: Failed to start DW PCIe controller\n",
+         __func__, Index)
+        );
       DwPcieFreeInstance (mDwPcies[Index]);
       mDwPcies[Index] = NULL;
       continue;
@@ -1651,10 +1973,10 @@ K3PcieHostBridgeLibConstructor (
     Status = DwPcieHostInit (mDwPcies[Index]);
     if (EFI_ERROR (Status)) {
       DEBUG (
-             (DEBUG_ERROR,
-              "(%a) DwPcies[%u]: Failed to init DW PCIe controller host mode\n",
-              __func__, Index)
-             );
+        (DEBUG_ERROR,
+         "(%a) DwPcies[%u]: Failed to init DW PCIe controller host mode\n",
+         __func__, Index)
+        );
       DwPcieFreeInstance (mDwPcies[Index]);
       mDwPcies[Index] = NULL;
       continue;
@@ -1668,7 +1990,15 @@ K3PcieHostBridgeLibConstructor (
     // Mark this port as enabled in the resource config for DwPcie framework.
     //
     RootBridgeResourceConfigs->ArrayData[Index].IsEnabled = TRUE;
+    if (mK3PcieReg[Index].PortId < 8) {
+      mPcieHostReadyMask |= (UINT8)(1U << mK3PcieReg[Index].PortId);
+    }
   }
+
+  //
+  // Wait for all started ports to finish link training concurrently.
+  //
+  K3PcieWaitLinks ();
 
   //
   // Mark disabled ports in the resource config.
@@ -1681,7 +2011,9 @@ K3PcieHostBridgeLibConstructor (
 
   Status = DwPcieRootPortArrayInit (SegMax);
   if (EFI_ERROR (Status)) {
-    DEBUG ((DEBUG_ERROR, "(%a) DwPcieRootPortArrayInit failed\n", __func__));
+    DEBUG ((DEBUG_ERROR, "(%a) DwPcieRootPortArrayInit failed: %r\n", __func__, Status));
+    K3PcieHostBridgeFatalCleanup (RootBridgeResourceConfigs);
+    return Status;
   }
 
   for (Index = 0; Index < mDwPciesCount; Index++) {
@@ -1692,15 +2024,29 @@ K3PcieHostBridgeLibConstructor (
     Status = DwPcieRootPortArrayRegisterElement (&mDwPcies[Index]->Rp);
     if (EFI_ERROR (Status)) {
       DEBUG (
-             (DEBUG_ERROR,
-              "(%a) DwPcies[%u]: DwPcieRootPortArrayRegisterElement failed\n",
-              __func__, Index)
-             );
-      DwPcieRootPortArrayDeinit ();
-      break;
+        (DEBUG_ERROR,
+         "(%a) DwPcies[%u]: DwPcieRootPortArrayRegisterElement failed: %r\n",
+         __func__, Index, Status)
+        );
+      K3PcieHostBridgeFatalCleanup (RootBridgeResourceConfigs);
+      return Status;
     }
   }
 
+  Status = gBS->InstallProtocolInterface (
+                  &mPcieHostReadyMaskHandle,
+                  &gSpacemitK3PcieHostReadyMaskProtocolGuid,
+                  EFI_NATIVE_INTERFACE,
+                  &mPcieHostReadyMask
+                  );
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "K3Pcie: failed to install host-ready protocol: %r\n", Status));
+    mPcieHostReadyMaskHandle = NULL;
+    K3PcieHostBridgeFatalCleanup (RootBridgeResourceConfigs);
+    return Status;
+  }
+
+  DEBUG ((DEBUG_INFO, "K3Pcie: initialized host mask=0x%02x\n", mPcieHostReadyMask));
   return EFI_SUCCESS;
 }
 
@@ -1710,7 +2056,8 @@ K3PcieHostBridgeLibConstructor (
   @param  ImageHandle   The image handle.
   @param  SystemTable   The system table.
 
-  @retval EFI_SUCCESS   Always returns EFI_SUCCESS.
+  @retval EFI_SUCCESS   Resources released successfully.
+  @retval Other         Failed to uninstall the host-ready protocol.
 
 **/
 EFI_STATUS
@@ -1720,32 +2067,22 @@ K3PcieHostBridgeLibDestructor (
   IN EFI_SYSTEM_TABLE  *SystemTable
   )
 {
-  UINTN  Index;
+  EFI_STATUS  Status;
 
-  DwPcieRootPortArrayDeinit ();
-
-  if (mK3PcieReg != NULL) {
-    FreePool (mK3PcieReg);
-    mK3PcieReg = NULL;
-  }
-
-  if (mDwPcies == NULL) {
-    return EFI_SUCCESS;
-  }
-
-  for (Index = 0; Index < mDwPciesCount; Index++) {
-    if (mDwPcies[Index] == NULL) {
-      continue;
+  if (mPcieHostReadyMaskHandle != NULL) {
+    Status = gBS->UninstallProtocolInterface (
+                    mPcieHostReadyMaskHandle,
+                    &gSpacemitK3PcieHostReadyMaskProtocolGuid,
+                    &mPcieHostReadyMask
+                    );
+    if (EFI_ERROR (Status)) {
+      return Status;
     }
 
-    DwPcieFreeInstance (mDwPcies[Index]);
-    mDwPcies[Index] = NULL;
+    mPcieHostReadyMaskHandle = NULL;
   }
 
-  mDwPciesCount = 0;
-
-  FreePool (mDwPcies);
-  mDwPcies = NULL;
+  K3PcieHostBridgeReleaseResources ();
 
   return EFI_SUCCESS;
 }

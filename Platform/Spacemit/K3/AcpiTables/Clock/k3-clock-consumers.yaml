@@ -1,0 +1,380 @@
+# K3 ACPI clock consumers.
+version: 1
+namespace: \_SB.CCU0
+
+keep_alive:
+  # Uart0's clock should not be disabled
+  - apbc:CLK_APBC_UART0_BUS
+  - apbc:CLK_APBC_UART0
+  - mpmu:CLK_MPMU_SLOW_UART
+  # Preserve the original UFS reference-clock policy and native EC accesses.
+  - apmu:CLK_APMU_UFS_REFCLK
+  - apmu:CLK_APMU_ESPI_MCLK
+  - apmu:CLK_APMU_ESPI_SCLK
+  # Temporary: hold I2S's clock still, when _DSM method is cleared in I2S Device
+  # then it's ok to manage
+  - apbc:CLK_APBC_I2S1_BUS
+  - mpmu:CLK_MPMU_I2S1_SYSCLK_SRC
+  - mpmu:CLK_MPMU_I2S_BCLK
+  - apbc:CLK_APBC_I2S1
+  - rcpu_i2sctrl:CLK_RCPU_I2SCTRL_RI2S3_BUS
+  - rcpu_i2sctrl:CLK_RCPU_I2SCTRL_RI2S3
+
+profiles:
+  # I2C: COM260 uses 0/1/2/6; Default uses 1/2/3; FML13V05 and AIBOOK use 1/2.
+  - identifier: I2C0
+    asl_method: PR00
+    name: i2c0
+    device: \_SB.I2C0
+    clocks:
+      - apbc:CLK_APBC_TWSI0_BUS
+      - apbc:CLK_APBC_TWSI0
+
+  - identifier: I2C1
+    asl_method: PR01
+    name: i2c1
+    device: \_SB.I2C1
+    clocks:
+      - apbc:CLK_APBC_TWSI1_BUS
+      - apbc:CLK_APBC_TWSI1
+
+  - identifier: I2C2
+    asl_method: PR02
+    name: i2c2
+    device: \_SB.I2C2
+    clocks:
+      - apbc:CLK_APBC_TWSI2_BUS
+      - apbc:CLK_APBC_TWSI2
+
+  - identifier: I2C3
+    asl_method: PR03
+    name: i2c3
+    device: \_SB.I2C3
+    clocks:
+      - apbc2:CLK_APBC2_SEC_TWSI3_BUS
+      - apbc2:CLK_APBC2_SEC_TWSI3
+
+  - identifier: I2C6
+    asl_method: PR06
+    name: i2c6
+    device: \_SB.I2C6
+    clocks:
+      - apbc:CLK_APBC_TWSI6_BUS
+      - apbc:CLK_APBC_TWSI6
+
+  # EVB calls the same physical I2C6 controller IC06 and uses CKPR directly.
+  # These two profiles share canonical resources; neither duplicates the gate.
+  - identifier: IC06
+    asl_method: PRC6
+    name: evb-i2c6
+    device: \_SB.IC06
+    clocks:
+      - apbc:CLK_APBC_TWSI6_BUS
+      - apbc:CLK_APBC_TWSI6
+
+  # COM0 is the console on all boards. Keep its explicit keep_alive policy.
+  - identifier: COM0
+    asl_method: PRC0
+    name: uart0
+    device: \_SB.COM0
+    clocks:
+      - apbc:CLK_APBC_UART0_BUS
+      - mpmu:CLK_MPMU_SLOW_UART
+      - apbc:CLK_APBC_UART0
+
+  # EVB Bluetooth UART2. U2CL currently changes mux/divider and gates in _INI;
+  # establish mux=2 before _PR0 is cached and migrate its direct gate writes.
+  - identifier: COM2
+    asl_method: PRC2
+    name: uart2
+    device: \_SB.COM2
+    clocks:
+      - apbc:CLK_APBC_UART2_BUS
+      - mpmu:CLK_MPMU_SLOW_UART
+      - apbc:CLK_APBC_UART2
+
+  # GPIO helpers also drive board enable/reset pins without a bound GPIO driver.
+  - identifier: GPIO
+    asl_method: PRGP
+    name: gpio
+    device: \_SB.GPIO
+    clocks:
+      - apbc:CLK_APBC_GPIO_BUS
+      - apbc:CLK_APBC_GPIO
+
+  - identifier: QSPI
+    asl_method: PRQS
+    name: qspi
+    device: \_SB.QSPI
+    clocks:
+      - apmu:CLK_APMU_QSPI_BUS
+      - apmu:CLK_APMU_QSPI
+
+  # Default PDMA, matched to linux k3.dtsi. Replace DMPP's gate ownership
+  # when migrating _PR0; do not retain a second writer of the DMA gate.
+  # Runtime assertion of the DMA reset was observed to hang this platform.
+  # Clock-only resources must not assert that reset when turning the gate off.
+  - identifier: PDMA
+    asl_method: PRDM
+    name: pdma
+    device: \_SB.PDMA
+    clocks:
+      - apmu:CLK_APMU_DMA
+
+  # I2S1/RIS3 are protected by keep_alive, not device profiles.
+  # ADM0..3 have no independent clocks in the current DTS/driver/topology.
+
+  # Default/FML13V05/AIBOOK native thermal path when ESPI_EC_ENABLE=1.
+  # TSEN owns the CCU leaves; its zones/container/EC fan have no extra gates.
+  # Replace TSPW's gate ownership, preserving the sensor reset sequencing.
+  - identifier: TSEN
+    asl_method: PRTS
+    name: thermal-sensor
+    device: \_SB.TSEN
+    clocks:
+      - apbc:CLK_APBC_TSEN_BUS
+      - apbc:CLK_APBC_TSEN
+
+  # The two thermal-trim eFuse banks share AES_WTM (k3.dtsi).
+  # AES_WTM is already kernel-critical, so these profiles yield no gateable
+  # resources. Do not pulse its shared reset or add another keep_alive policy.
+  - identifier: EFU0
+    asl_method: PRF0
+    name: efuse-bank0
+    device: \_SB.EFU0
+    clocks:
+      - apmu:CLK_APMU_AES_WTM
+
+  - identifier: EFU7
+    asl_method: PRF7
+    name: efuse-bank7
+    device: \_SB.EFU7
+    clocks:
+      - apmu:CLK_APMU_AES_WTM
+
+  # UFS0: COM260, Default, EVB, AIBOOK. Preserve reset/refclock sequencing.
+  # UFS_REFCLK is a transparent factor; PLL1_D64 is its physical gate.
+  - identifier: UFS0
+    asl_method: PRUF
+    name: ufs0
+    device: \_SB.UFS0
+    clocks:
+      - pll:CLK_PLL1_D64
+      - apmu:CLK_APMU_UFS_ACLK
+
+  # SDC0: COM260, EVB, FML13V05. SDC1/2: EVB.
+  # SDH_AXI is shared across all three controllers. Replace old MMC resources.
+  - identifier: SDC0
+    asl_method: PRS0
+    name: sdcard
+    device: \_SB.SDC0
+    clocks:
+      - apmu:CLK_APMU_SDH_AXI
+      - apmu:CLK_APMU_SDH0
+
+  - identifier: SDC1
+    asl_method: PRS1
+    name: sdio
+    device: \_SB.SDC1
+    clocks:
+      - apmu:CLK_APMU_SDH_AXI
+      - apmu:CLK_APMU_SDH1
+
+  - identifier: SDC2
+    asl_method: PRS2
+    name: emmc
+    device: \_SB.SDC2
+    clocks:
+      - apmu:CLK_APMU_SDH_AXI
+      - apmu:CLK_APMU_SDH2
+
+  # PCI0/4: all boards including AIBOOK.
+  # PCI1/2: Default, EVB. PCI3: COM260, EVB.
+  # The root bridge owns these clocks; DBIx is a register-reservation device.
+  # All slave clocks share PLL2_D6, also used by IOMMU and a UFS mux candidate.
+  # An IOMMU described outside DSDT needs its own ownership/protection strategy.
+  - identifier: PCI0
+    asl_method: PRP0
+    name: pcie0
+    device: \_SB.PCI0
+    clocks:
+      - apmu:CLK_APMU_PCIE_PORTA_BUS
+      - apmu:CLK_APMU_PCIE_PORTA_MSTR
+      - apmu:CLK_APMU_PCIE_PORTA_SLV
+
+  - identifier: PCI1
+    asl_method: PRP1
+    name: pcie1
+    device: \_SB.PCI1
+    clocks:
+      - apmu:CLK_APMU_PCIE_PORTB_BUS
+      - apmu:CLK_APMU_PCIE_PORTB_MSTR
+      - apmu:CLK_APMU_PCIE_PORTB_SLV
+
+  - identifier: PCI2
+    asl_method: PRP2
+    name: pcie2
+    device: \_SB.PCI2
+    clocks:
+      - apmu:CLK_APMU_PCIE_PORTC_BUS
+      - apmu:CLK_APMU_PCIE_PORTC_MSTR
+      - apmu:CLK_APMU_PCIE_PORTC_SLV
+
+  - identifier: PCI3
+    asl_method: PRP3
+    name: pcie3
+    device: \_SB.PCI3
+    clocks:
+      - apmu:CLK_APMU_PCIE_PORTD_BUS
+      - apmu:CLK_APMU_PCIE_PORTD_MSTR
+      - apmu:CLK_APMU_PCIE_PORTD_SLV
+
+  - identifier: PCI4
+    asl_method: PRP4
+    name: pcie4
+    device: \_SB.PCI4
+    clocks:
+      - apmu:CLK_APMU_PCIE_PORTE_BUS
+      - apmu:CLK_APMU_PCIE_PORTE_MSTR
+      - apmu:CLK_APMU_PCIE_PORTE_SLV
+
+  # USB2: all boards. USBA/B: COM260, Default, FML13V05, AIBOOK.
+  # USBC/D: Default, FML13V05, AIBOOK.
+  # HS-only and SS variants use the same bus gate.
+  # Replace P2PR/PAPR/PBPR/PCPR/PDPR clock resources, but retain wake methods,
+  # PHY setup, GPIO module power resources and on-board root-hub child _PR0.
+  - identifier: USB2
+    asl_method: PRU2
+    name: usb2
+    device: \_SB.USB2
+    clocks:
+      - apmu:CLK_APMU_USB2_BUS
+
+  - identifier: USBA
+    asl_method: PRUA
+    name: usb3-porta
+    device: \_SB.USBA
+    clocks:
+      - apmu:CLK_APMU_USB3_PORTA_BUS
+
+  - identifier: USBB
+    asl_method: PRUB
+    name: usb3-portb
+    device: \_SB.USBB
+    clocks:
+      - apmu:CLK_APMU_USB3_PORTB_BUS
+
+  - identifier: USBC
+    asl_method: PRUC
+    name: usb3-portc
+    device: \_SB.USBC
+    clocks:
+      - apmu:CLK_APMU_USB3_PORTC_BUS
+
+  - identifier: USBD
+    asl_method: PRUD
+    name: usb3-portd
+    device: \_SB.USBD
+    clocks:
+      - apmu:CLK_APMU_USB3_PORTD_BUS
+
+  # GMAC nodes 0-3 exist in the shared ASL. Enabled: COM260 ETH1,
+  # Default ETH0, EVB ETH0-3; no GMAC include on FML13V05.
+  # Current boards use external 24 MHz PTP, TX_CLK_FROM_SOC=0 and
+  # PHY_CLK_DISABLE=1, so only the bus gate is required. If these board choices
+  # change, update REF/TX/PTP dependencies rather than blindly enabling outputs.
+  # ETH3 is R-domain REMAC, NOT a fourth APMU EMAC.
+  # Remove bus gate writes from the old _PS0/_PS3 when switching to CKPR.
+  - identifier: ETH0
+    asl_method: PRE0
+    name: ethernet0
+    device: \_SB.ETH0
+    clocks:
+      - apmu:CLK_APMU_EMAC0_BUS
+
+  - identifier: ETH1
+    asl_method: PRE1
+    name: ethernet1
+    device: \_SB.ETH1
+    clocks:
+      - apmu:CLK_APMU_EMAC1_BUS
+
+  - identifier: ETH2
+    asl_method: PRE2
+    name: ethernet2
+    device: \_SB.ETH2
+    clocks:
+      - apmu:CLK_APMU_EMAC2_BUS
+
+  - identifier: ETH3
+    asl_method: PRE3
+    name: ethernet3
+    device: \_SB.ETH3
+    clocks:
+      - rcpu_sysctrl:CLK_RCPU_SYSCTRL_REMAC_BUS
+
+  # Default and COM260. Preserve power/isolation/reset/FC sequencing, removing only
+  # managed gate writes. GPU GCLK forces mux=4, VPU VCON forces mux=5; these
+  # selections must already be established when Linux caches _PR0.
+  - identifier: GPU0
+    asl_method: PRG0
+    name: gpu0
+    device: \_SB.GPU0
+    clocks:
+      - apmu:CLK_APMU_GPU
+
+  - identifier: VPU0
+    asl_method: PRV0
+    name: vpu0
+    device: \_SB.VPU0
+    clocks:
+      - apmu:CLK_APMU_VPU
+
+  # Default/COM260 display path, matched to linux k3-dp1.dtsi.
+  # DRM1 is the display master/aggregator and has no independent DTS clocks;
+  # DPU1 and DP01 own the component clocks. Do not invent a DRM1 gate profile.
+  # Preserve LCD1 power/reset/PHY sequencing and fixed mux assumptions.
+  # Adding these profiles does NOT add _PR0 to Dpu.asl.
+  - identifier: DPU1
+    asl_method: PRD1
+    name: dpu1
+    device: \_SB.DPU1
+    power_resources: [\_SB.DPWR]
+    clocks:
+      - apmu:CLK_APMU_DSI4LN2_LCD_PXCLK
+      - apmu:CLK_APMU_DSI4LN2_LCD_MCLK
+      - apmu:CLK_APMU_DSI4LN2_DPU_ACLK
+      - apmu:CLK_APMU_DSI4LN2_DSI_ESC
+      - apmu:CLK_APMU_DSI4LN2_LCD_DSC
+
+  # DP01 may share DPU1's pixel gate through its selected mux parent.
+  - identifier: DP01
+    asl_method: PRDP
+    name: displayport1
+    device: \_SB.DP01
+    power_resources: [\_SB.DPWR]
+    clocks:
+      - apmu:CLK_APMU_EDP1_PXCLK
+
+  # Default/FML13V05/AIBOOK when ESPI_EC_ENABLE=1. EC, battery, fan, GED
+  # and MCTP devices do not own additional CCU leaves; they rely on ESPI.
+  # SCLK_SRC is transparent and is followed through SCLK's selected parent.
+  # Preserve eSPI/EC availability for native ACPI accesses, not just a driver.
+  - identifier: ESPI
+    asl_method: PRES
+    name: espi
+    device: \_SB.ESPI
+    clocks:
+      - apmu:CLK_APMU_ESPI_MCLK
+      - apmu:CLK_APMU_ESPI_SCLK
+
+  # FML13V05/AIBOOK KBC0: standard i8042 I/O is serviced by the EC over eSPI.
+  # No separate on-chip KBC gate; share the canonical eSPI resources.
+  # Native EC accesses also require eSPI protection, not just KBC0 references.
+  - identifier: KBC0
+    asl_method: PRKB
+    name: ec-keyboard
+    device: \_SB.KBC0
+    clocks:
+      - apmu:CLK_APMU_ESPI_MCLK
+      - apmu:CLK_APMU_ESPI_SCLK

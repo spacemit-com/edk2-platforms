@@ -1,0 +1,40 @@
+## @file
+#  Remove the K3 eSPI namespace when runtime SKU selection disables eSPI.
+#
+#  Copyright (c) 2026, SpacemiT Co., Ltd. All rights reserved.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001B
+  BASE_NAME                      = K3AcpiDsdtEspiGateLib
+  FILE_GUID                      = 80fc91d0-8676-4108-8947-9a4bc7cd8739
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = NULL|DXE_DRIVER
+  CONSTRUCTOR                    = K3AcpiDsdtEspiGateLibConstructor
+  DESTRUCTOR                     = K3AcpiDsdtEspiGateLibDestructor
+
+[Sources]
+  K3AcpiDsdtEspiGateLib.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  DynamicTablesPkg/DynamicTablesPkg.dec
+  Silicon/Spacemit/SpacemitPkg.dec
+  Silicon/Spacemit/K3/K3.dec
+
+[LibraryClasses]
+  AcpiWorkerLib
+  AmlLib
+  DebugLib
+  MemoryAllocationLib
+  PcdLib
+
+[Pcd]
+  gSpacemitK3TokenSpaceGuid.PcdEspiModeEnable
+
+#
+# AcpiFactoryDxe waits for K3 SKU selection before this constructor runs.
+#

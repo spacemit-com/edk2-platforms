@@ -1,0 +1,56 @@
+## @file
+#
+#  Runtime ACPI / Device Tree selection driver.
+#
+#  Reads the persisted AcpiPref preference and installs
+#  gEdkiiPlatformHasAcpiGuid or gEdkiiPlatformHasDeviceTreeGuid to gate
+#  dispatch of the ACPI and Device Tree producers for this boot.  The
+#  preference is edited through the PlatformConfigDxe menu.
+#
+#  Copyright (c) 2026, SpacemiT Co., Ltd. All rights reserved.<BR>
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001B
+  BASE_NAME                      = AcpiConfigDxe
+  FILE_GUID                      = 9C1F4B2A-7D3E-4A6B-8E2C-1FA3D5B70E49
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = AcpiConfigDxeEntryPoint
+  UNLOAD_IMAGE                   = AcpiConfigDxeUnloadImage
+
+[Sources]
+  AcpiConfigDxe.c
+  AcpiConfigDxe.h
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  EmbeddedPkg/EmbeddedPkg.dec
+  Silicon/Spacemit/SpacemitPkg.dec
+  Silicon/Spacemit/K3/K3.dec
+
+[LibraryClasses]
+  PcdLib
+  DebugLib
+  BaseMemoryLib
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+  UefiRuntimeServicesTableLib
+
+[Guids]
+  gEdkiiPlatformHasAcpiGuid
+  gEdkiiPlatformHasDeviceTreeGuid
+  gSpacemitProductVariableGuid
+
+[Protocols]
+  gEfiVariableWriteArchProtocolGuid
+
+[Pcd]
+  gSpacemitTokenSpaceGuid.PcdAcpiPrefDefault
+
+[Depex]
+  TRUE

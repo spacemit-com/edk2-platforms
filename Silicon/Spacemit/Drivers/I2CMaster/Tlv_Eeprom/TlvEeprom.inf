@@ -44,5 +44,8 @@
   gSpacemitTlvInfoProtocolGuid      ## PRODUCES
   gSpacemitEepromProtocolGuid       ## CONSUMES
 
+[Pcd]
+  gSpacemitTokenSpaceGuid.PcdDefaultProductName
+
 [Depex]
   gSpacemitEepromProtocolGuid

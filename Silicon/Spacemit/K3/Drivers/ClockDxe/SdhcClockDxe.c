@@ -63,6 +63,15 @@ SetSdhcClockRate (
           ClkSource, ClkSource / ClkDiv)
          );
 
+  // Enable the required PLL for the selected clock source.
+  // Index 2 in both Sdhc0/Sdhc2 tables is 375MHz (PLL2_DIV8); all other
+  // non-zero entries are PLL1 variants.
+  if (ClkSel == 2) {
+    Pll2ClockRateOps.SetRate (0);
+  } else {
+    Pll1ClockRateOps.SetRate (0);
+  }
+
   MmioAndThenOr32 (
                    SdhcClockRegAddress,
                    ~((0x7 << 5) | (0x7 << 8)),

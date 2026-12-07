@@ -335,7 +335,6 @@
 #define EQOS_DESCRIPTORS_NUM                        (EQOS_DESCRIPTORS_TX + EQOS_DESCRIPTORS_RX)
 #define EQOS_BUFFER_ALIGN                           EQOS_DESC_ALIGN
 #define EQOS_MAX_PACKET_SIZE                        EQOS_ALIGN (1568, EQOS_DESC_ALIGN)
-#define EQOS_TX_BUFFER_SIZE                         (EQOS_DESCRIPTORS_TX * EQOS_MAX_PACKET_SIZE)
 #define EQOS_RX_BUFFER_SIZE                         (EQOS_DESCRIPTORS_RX * EQOS_MAX_PACKET_SIZE)
 
 typedef struct {
@@ -444,12 +443,12 @@ struct _EQOS_DEVICE {
 
   VOID                                 *Descs;
   VOID                                 *RxBuffer;
-  VOID                                 *TxBuffer;
 
   UINT32                               TxDescIdx;
   UINT32                               RxDescIdx;
 
   VOID                                *TxRecycleBuf[EQOS_DESCRIPTORS_TX];
+  VOID                                *TxMapping[EQOS_DESCRIPTORS_TX];
   UINT32                               TxReclaimIdx;
   UINT32                               TxPendingCount;
 

@@ -1,0 +1,47 @@
+/** @file
+
+  Copyright (c) 2026, SpacemiT Co., Ltd. All rights reserved.<BR>
+
+  SPDX-License-Identifier: BSD-2-Clause-Patent
+
+**/
+
+#include "PlatformConfigNvData.h"
+
+formset
+  guid      = PLATFORM_CONFIG_FORMSET_GUID,
+  title     = STRING_TOKEN(STR_PLATFORM_CONFIG_FORMSET_TITLE),
+  help      = STRING_TOKEN(STR_PLATFORM_CONFIG_FORMSET_HELP),
+  classguid = gEfiIfrFrontPageGuid,
+
+  PLATFORM_CONFIG_NV_DATA_VARSTORE
+
+  form formid = PLATFORM_CONFIG_ROOT_FORM_ID,
+    title = STRING_TOKEN(STR_PLATFORM_CONFIG_FORMSET_TITLE);
+
+    subtitle text = STRING_TOKEN(STR_NULL_STRING);
+
+    goto PLATFORM_CONFIG_ACPI_FORM_ID,
+      prompt = STRING_TOKEN(STR_ACPI_FORM_TITLE),
+      help   = STRING_TOKEN(STR_ACPI_FORM_HELP);
+
+  endform;
+
+  form formid = PLATFORM_CONFIG_ACPI_FORM_ID,
+    title = STRING_TOKEN(STR_ACPI_FORM_TITLE);
+
+    subtitle text = STRING_TOKEN(STR_NULL_STRING);
+
+    oneof varid = AcpiConfigNvData.AcpiPref,
+        questionid    = KEY_VALUE_ACPIPREF,
+        prompt        = STRING_TOKEN(STR_ACPI_PREF_PROMPT),
+        help          = STRING_TOKEN(STR_ACPI_PREF_HELP),
+        flags         = INTERACTIVE,
+        default value = PLATFORM_CONFIG_ACPI_PREF_DEFAULT,
+        option text   = STRING_TOKEN(STR_ACPI_PREF_DT), value = ACPI_PREF_DT, flags = RESET_REQUIRED;
+        option text   = STRING_TOKEN(STR_ACPI_PREF_ACPI), value = ACPI_PREF_ACPI, flags = RESET_REQUIRED;
+    endoneof;
+
+  endform;
+
+endformset;

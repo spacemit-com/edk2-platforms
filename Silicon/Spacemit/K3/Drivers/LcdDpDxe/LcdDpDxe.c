@@ -31,6 +31,7 @@ STATIC SPACEMIT_INNO_DP_PRIV  *SpacemitDp;
 #define K3_DP1_POWER_CTRL      0x3f4
 #define APMU_POWER_STATUS_REG  0xf0
 #define DP_CEA_1080P60_VIC     16
+#define DP_PIXEL_CLOCK_CTRL    0x23C
 
 /**
  * Set timing entry with single value for min/typ/max
@@ -984,6 +985,12 @@ DpClockInit (
                                       ENABLE_CLOCK
                                       );
   }
+
+  /*
+   * Select the DP pixel PLL before HPD detection. Linux ACPI keeps this
+   * mux setting, including when the monitor is connected after boot.
+   */
+  MmioOr32 (PMU_BASE_ADDRESS + DP_PIXEL_CLOCK_CTRL, (DpId == 0) ? BIT (2) : BIT (18));
 
   return EFI_SUCCESS;
 }

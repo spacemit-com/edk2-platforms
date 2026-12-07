@@ -48,16 +48,20 @@
   gSpacemitK3TokenSpaceGuid.PcdSpacemitAPBSpareRegBase
 
 [Pcd]
+  gSpacemitTokenSpaceGuid.PcdUsbRetimerControllerMask
   gSpacemitK3TokenSpaceGuid.PcdUsbHostEnableMask
   gSpacemitK3TokenSpaceGuid.PcdUsbHostHsOnlyMask
+  gSpacemitK3TokenSpaceGuid.PcdUsbTypeCSwOverrideEnable
 
 [Guids]
   gEfiEndOfDxeEventGroupGuid
 
 [Protocols]
+  gSpacemitUsbRetimerProtocolGuid  ## CONSUMES
   gEmbeddedGpioProtocolGuid
   gSpacemitSiliconPinCtrlProtocolGuid  ## CONSUMES
   gSpacemitSiliconClockCtrlProtocolGuid  ## CONSUMES
+  gSpacemitTypeCOrientationProtocolGuid  ## CONSUMES
 
 [Depex]
   gEmbeddedGpioProtocolGuid AND

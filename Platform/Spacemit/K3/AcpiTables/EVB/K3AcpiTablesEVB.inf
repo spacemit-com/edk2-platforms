@@ -1,0 +1,32 @@
+## @file
+#  Board-specific ACPI tables for K3 EVB.
+#
+#  Copyright (c) 2026, SpacemiT Co., Ltd. All rights reserved.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001B
+  BASE_NAME                      = K3AcpiTablesEVB
+  FILE_GUID                      = 77d81452-a139-4da6-b85d-42c79ca103e7
+  MODULE_TYPE                    = USER_DEFINED
+  VERSION_STRING                 = 1.0
+
+[Sources]
+  Mcfg.aslc
+  Dsdt/Dsdt.asl
+
+[Packages]
+  MdePkg/MdePkg.dec
+  EmbeddedPkg/EmbeddedPkg.dec
+  Platform/RISC-V/PlatformPkg/RiscVPlatformPkg.dec
+  Platform/Spacemit/K3/K3Platform.dec
+  UefiCpuPkg/UefiCpuPkg.dec
+  Silicon/Spacemit/K3/K3.dec
+
+[Pcd]
+  gUefiRiscVPlatformPkgTokenSpaceGuid.PcdHartCount
+  gUefiCpuPkgTokenSpaceGuid.PcdCpuCoreCrystalClockFrequency
+  gSpacemitK3TokenSpaceGuid.PcdX100HartCount
+  gSpacemitK3TokenSpaceGuid.PcdA100HartCount

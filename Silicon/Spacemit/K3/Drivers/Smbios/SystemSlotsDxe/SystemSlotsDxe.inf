@@ -1,0 +1,44 @@
+/** @file
+*
+*  Copyright (c) 2025, Spacemit Limited. All rights reserved.
+*
+*  SPDX-License-Identifier: BSD-2-Clause-Patent
+*
+**/
+
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = SystemSlots
+  FILE_GUID                      = 286db7b5-8817-4934-97a1-1b08960338d1
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = SystemSlotEntryPoint
+
+[Sources]
+  SystemSlots.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  Silicon/Spacemit/SpacemitPkg.dec
+  Silicon/Spacemit/K3/K3.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  MemoryAllocationLib
+  BaseMemoryLib
+  BaseLib
+  DebugLib
+  PcdLib
+  PrintLib
+  UefiBootServicesTableLib
+
+[Pcd]
+  gSpacemitTokenSpaceGuid.PcdDwPcieControllerConfigTable
+  gSpacemitK3TokenSpaceGuid.PcdPcieHostEnableMask
+
+[Protocols]
+  gEfiSmbiosProtocolGuid                       # CONSUMED
+
+[Depex]
+  gEfiSmbiosProtocolGuid

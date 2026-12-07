@@ -1,0 +1,40 @@
+## @file
+#  Spacemit K3 GPU firmware initialization driver.
+#
+#  Copyright (c) 2026, Spacemit Limited. All rights reserved.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001B
+  BASE_NAME                      = SpacemitK3GpuInitDxe
+  FILE_GUID                      = 7c1ebd37-f727-44d6-b6ce-7dbdc49d9446
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = SpacemitK3GpuInitDxeInitialize
+
+[Sources]
+  GpuInitDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  Silicon/Spacemit/SpacemitPkg.dec
+  Silicon/Spacemit/K3/K3.dec
+
+[LibraryClasses]
+  DebugLib
+  IoLib
+  PcdLib
+  UefiBootServicesTableLib
+  UefiDriverEntryPoint
+
+[FixedPcd]
+  gSpacemitK3TokenSpaceGuid.PcdSpacemitAPMURegBase
+
+[Protocols]
+  gSpacemitSiliconClockCtrlProtocolGuid  ## CONSUMES
+
+[Depex]
+  gSpacemitSiliconClockCtrlProtocolGuid

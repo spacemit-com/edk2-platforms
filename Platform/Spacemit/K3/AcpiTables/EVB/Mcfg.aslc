@@ -1,0 +1,52 @@
+/** @file
+  K3 EVB PCI Express MCFG.
+
+  Copyright (c) 2026, SpacemiT Co., Ltd. All rights reserved.<BR>
+
+  SPDX-License-Identifier: BSD-2-Clause-Patent
+**/
+
+#include <Library/AcpiLib.h>
+#include <IndustryStandard/Acpi.h>
+#include <IndustryStandard/MemoryMappedConfigurationSpaceAccessTable.h>
+#include "K3PlatformAcpi.h"
+
+#define EVB_ACPI_HEADER(Signature, Type, Revision)                \
+  {                                                               \
+    Signature,                                                    \
+    sizeof (Type),                                                \
+    Revision,                                                     \
+    0,                                                            \
+    { EFI_ACPI_OEM_ID },                                          \
+    SIGNATURE_64 ('K','3','E','V','B',' ',' ',' '),               \
+    EFI_ACPI_OEM_REVISION,                                        \
+    EFI_ACPI_CREATOR_ID,                                          \
+    EFI_ACPI_CREATOR_REVISION                                     \
+  }
+
+#pragma pack(1)
+typedef struct {
+  EFI_ACPI_MEMORY_MAPPED_CONFIGURATION_BASE_ADDRESS_TABLE_HEADER Header;
+  EFI_ACPI_MEMORY_MAPPED_ENHANCED_CONFIGURATION_SPACE_BASE_ADDRESS_ALLOCATION_STRUCTURE Structures[5];
+} EFI_ACPI_MEMORY_MAPPED_CONFIGURATION_BASE_ADDRESS_TABLE;
+#pragma pack()
+
+STATIC EFI_ACPI_MEMORY_MAPPED_CONFIGURATION_BASE_ADDRESS_TABLE Mcfg = {
+  {
+    EVB_ACPI_HEADER (
+      EFI_ACPI_6_6_PCI_EXPRESS_MEMORY_MAPPED_CONFIGURATION_SPACE_BASE_ADDRESS_DESCRIPTION_TABLE_SIGNATURE,
+      EFI_ACPI_MEMORY_MAPPED_CONFIGURATION_BASE_ADDRESS_TABLE,
+      EFI_ACPI_MEMORY_MAPPED_CONFIGURATION_SPACE_ACCESS_TABLE_REVISION
+    ),
+    EFI_ACPI_RESERVED_QWORD
+  },
+  {
+    { 0x1100000000, 0, 0x00, 0xff, EFI_ACPI_RESERVED_DWORD },
+    { 0x1180000000, 1, 0x00, 0xff, EFI_ACPI_RESERVED_DWORD },
+    { 0x1200000000, 2, 0x00, 0xff, EFI_ACPI_RESERVED_DWORD },
+    { 0x1280000000, 3, 0x00, 0xff, EFI_ACPI_RESERVED_DWORD },
+    { 0x12C0000000, 4, 0x00, 0xff, EFI_ACPI_RESERVED_DWORD },
+  }
+};
+
+VOID* CONST ReferenceAcpiTable = &Mcfg;

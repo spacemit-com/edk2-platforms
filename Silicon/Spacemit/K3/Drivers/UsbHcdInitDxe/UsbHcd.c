@@ -18,10 +18,12 @@
 #include <Library/PcdLib.h>
 #include <Library/TimerLib.h>
 #include <Library/UefiBootServicesTableLib.h>
+#include <Protocol/TypeCOrientation.h>
 
 #include "ClockResetLib.h"
 #include "PinGpioLib.h"
 #include "UsbHcd.h"
+#include <Protocol/UsbRetimer.h>
 #include "UsbHostPcdConfig.h"
 #include "UsbPhy.h"
 
@@ -256,10 +258,11 @@ Usb3PhyForceDisabled (
   )
 {
   MapRegToGcdMmioSpace (Hw->PipePhyBase, SIZE_4KB);
-  MmioOr32 ((UINTN)(Hw->PipePhyBase + PHY_PU_SEL), OVRD_STATUS);
+  MmioAndThenOr32 ((UINTN)(Hw->PipePhyBase + PHY_PU_SEL), ~CFG_STATUS, OVRD_STATUS);
+
   if (Hw->PipePhy1Base != 0) {
     MapRegToGcdMmioSpace (Hw->PipePhy1Base, SIZE_4KB);
-    MmioOr32 ((UINTN)(Hw->PipePhy1Base + PHY_PU_SEL), OVRD_STATUS);
+    MmioAndThenOr32 ((UINTN)(Hw->PipePhy1Base + PHY_PU_SEL), ~CFG_STATUS, OVRD_STATUS);
   }
 
   gBS->Stall (200);
@@ -414,6 +417,47 @@ Usb3PhyInitSingle (
           Version)
          );
   return EFI_SUCCESS;
+}
+
+STATIC
+VOID
+SetUsbTypeCOrientation (
+  IN TYPEC_ORIENTATION  Orientation
+  )
+{
+  UINT64  ApmuBase;
+  UINT32  Reg;
+
+  ApmuBase = PcdGet64 (PcdSpacemitAPMURegBase);
+  if (ApmuBase == 0) {
+    DEBUG ((DEBUG_WARN, "%a: APMU base is zero, skip orientation set\n", __func__));
+    return;
+  }
+
+  MapRegToGcdMmioSpace (ApmuBase, SIZE_4KB);
+
+  Reg = MmioRead32 ((UINTN)(ApmuBase + PMUA_TYPEC_CTRL));
+
+  // SW override: always set OVRD_EN to enable software control of mux.
+  // OVRD bit selects direction: 1=flip, 0=normal.
+  // Without OVRD_EN the mux may be disconnected on boards where
+  // hardware auto-detection is not wired.
+  Reg &= ~TYPEC_ORIENT_OVRD;
+  Reg |= TYPEC_ORIENT_OVRD_EN;
+
+  if (Orientation == TypeCOrientationReverse) {
+    Reg |= TYPEC_ORIENT_OVRD;
+    DEBUG ((DEBUG_INFO, "%a: REVERSE (CC2) -> OVRD_EN=1 OVRD=1\n", __func__));
+  } else if (Orientation == TypeCOrientationNormal) {
+    DEBUG ((DEBUG_INFO, "%a: NORMAL (CC1) -> OVRD_EN=1 OVRD=0\n", __func__));
+  } else {
+    DEBUG ((DEBUG_WARN, "%a: No cable detected, skip\n", __func__));
+    return;
+  }
+
+  MmioWrite32 ((UINTN)(ApmuBase + PMUA_TYPEC_CTRL), Reg);
+
+  DEBUG ((DEBUG_INFO, "%a: PMUA_TYPEC_CTRL = 0x%08x\n", __func__, Reg));
 }
 
 STATIC
@@ -613,9 +657,9 @@ RegisterXhciController (
 STATIC
 EFI_STATUS
 ProcessUsbControllerEntry (
-  IN UINT8                              ControllerId,
-  IN CONST USB_HOST_CONTROLLER_HW       *Hw,
-  IN UINT8                              EffectiveMaxSpeed
+  IN UINT8                         ControllerId,
+  IN CONST USB_HOST_CONTROLLER_HW  *Hw,
+  IN UINT8                         EffectiveMaxSpeed
   )
 {
   EFI_STATUS  Status;
@@ -640,6 +684,9 @@ ProcessUsbControllerEntry (
   }
 
   if (EffectiveMaxSpeed >= USB_SPEED_SUPER) {
+    SPACEMIT_TYPEC_ORIENTATION_PROTOCOL  *TypeCProtocol;
+    TYPEC_ORIENTATION                    Orientation;
+
     Status = Usb3PhyInit (Hw);
     if (EFI_ERROR (Status)) {
       DEBUG (
@@ -647,6 +694,19 @@ ProcessUsbControllerEntry (
               __func__, Hw->ControllerBase, Status)
              );
       return Status;
+    }
+
+    Status = gBS->LocateProtocol (
+                                  &gSpacemitTypeCOrientationProtocolGuid,
+                                  NULL,
+                                  (VOID **)&TypeCProtocol
+                                  );
+    if ((Hw->PipePhy1Base != 0) &&
+        PcdGetBool (PcdUsbTypeCSwOverrideEnable) &&
+        !EFI_ERROR (Status) && TypeCProtocol &&
+        !EFI_ERROR (TypeCProtocol->GetOrientation (TypeCProtocol, &Orientation)))
+    {
+      SetUsbTypeCOrientation (Orientation);
     }
   } else if (Hw->HsForceDisableU3Phy) {
     Usb3PhyForceDisabled (Hw);
@@ -693,13 +753,16 @@ UsbHostControllersInit (
 {
   USB_HOST_CONTROLLER_HW_ARRAY     *HwArray;
   USB_HOST_VBUS_GPIO_CONFIG_ARRAY  *VbusCfg;
-  UINT8       EnableMask;
-  UINT8       HsOnlyMask;
-  UINT64      PortaSwitchBase;
-  BOOLEAN     PortaSwitchFlip;
-  UINTN       I;
-  UINT16      NumControllers;
-  EFI_STATUS  Status;
+  UINT8                            EnableMask;
+  UINT8                            HsOnlyMask;
+  UINT8                            RetimerMask;
+  SPACEMIT_USB_RETIMER_PROTOCOL     *Retimer;
+  BOOLEAN                          RetimerReady;
+  UINT64                           PortaSwitchBase;
+  BOOLEAN                          PortaSwitchFlip;
+  UINTN                            I;
+  UINT16                           NumControllers;
+  EFI_STATUS                       Status;
 
   if (Event != NULL) {
     gBS->CloseEvent (Event);
@@ -713,10 +776,22 @@ UsbHostControllersInit (
 
   EnableMask = PcdGet8 (PcdUsbHostEnableMask);
   HsOnlyMask = PcdGet8 (PcdUsbHostHsOnlyMask);
+  RetimerMask = PcdGet8 (PcdUsbRetimerControllerMask);
+  RetimerReady = FALSE;
+  if (RetimerMask != 0) {
+    Status = gBS->LocateProtocol (
+                    &gSpacemitUsbRetimerProtocolGuid,
+                    NULL,
+                    (VOID **)&Retimer
+                    );
+    RetimerReady = !EFI_ERROR (Status) && !EFI_ERROR (Retimer->Status);
+  }
 
   NumControllers = HwArray->Num;
-  DEBUG ((DEBUG_INFO, "USB: %u controllers, EnableMask=0x%02x, HsOnlyMask=0x%02x\n",
-          (UINT32)NumControllers, EnableMask, HsOnlyMask));
+  DEBUG (
+         (DEBUG_INFO, "USB: %u controllers, EnableMask=0x%02x, HsOnlyMask=0x%02x\n",
+          (UINT32)NumControllers, EnableMask, HsOnlyMask)
+         );
 
   VbusCfg = (USB_HOST_VBUS_GPIO_CONFIG_ARRAY *)PcdGetPtr (PcdUsbHostVbusConfigs);
 
@@ -739,17 +814,30 @@ UsbHostControllersInit (
     }
 
     EffectiveMaxSpeed = Hw->MaxSpeed;
+    if ((EffectiveMaxSpeed >= USB_SPEED_SUPER) &&
+        (RetimerMask & (1 << I)) && !RetimerReady)
+    {
+      // USB2 does not pass through the SuperSpeed retimer. Keep it usable
+      // while refusing to start an unprepared SuperSpeed signal path.
+      EffectiveMaxSpeed = USB_SPEED_HIGH;
+      DEBUG ((DEBUG_ERROR, "USB[%u]: retimer not ready, limiting to HighSpeed\n", (UINT32)I));
+    }
+
     if (HsOnlyMask & (1 << I)) {
       EffectiveMaxSpeed = USB_SPEED_HIGH;
     }
 
-    DEBUG ((DEBUG_INFO, "USB[%u] base=0x%lx maxSpeed=%u\n",
-            (UINT32)I, Hw->ControllerBase, EffectiveMaxSpeed));
+    DEBUG (
+           (DEBUG_INFO, "USB[%u] base=0x%lx maxSpeed=%u\n",
+            (UINT32)I, Hw->ControllerBase, EffectiveMaxSpeed)
+           );
 
     Status = ProcessUsbControllerEntry ((UINT8)I, Hw, EffectiveMaxSpeed);
     if (EFI_ERROR (Status)) {
-      DEBUG ((DEBUG_ERROR, "USB[%u] init failed (%r) - continuing\n",
-              (UINT32)I, Status));
+      DEBUG (
+             (DEBUG_ERROR, "USB[%u] init failed (%r) - continuing\n",
+              (UINT32)I, Status)
+             );
     }
   }
 
@@ -773,6 +861,20 @@ InitializeUsbHcd (
   IN EFI_SYSTEM_TABLE  *SystemTable
   )
 {
-  UsbHostControllersInit (NULL, NULL);
+  EFI_STATUS  Status;
+  EFI_EVENT   EndOfDxeEvent;
+
+  Status = gBS->CreateEventEx (
+                               EVT_NOTIFY_SIGNAL,
+                               TPL_CALLBACK,
+                               UsbHostControllersInit,
+                               NULL,
+                               &gEfiEndOfDxeEventGroupGuid,
+                               &EndOfDxeEvent
+                               );
+  if (EFI_ERROR (Status)) {
+    UsbHostControllersInit (NULL, NULL);
+  }
+
   return EFI_SUCCESS;
 }

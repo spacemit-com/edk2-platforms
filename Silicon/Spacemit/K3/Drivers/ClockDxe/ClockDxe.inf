@@ -19,6 +19,8 @@
   QspiClockDxe.c
   SdhcClockDxe.c
   UfsClockDxe.c
+  GpuClockDxe.c
+  VpuClockDxe.c
   LcdClockDxe.c
 
 [Packages]
@@ -39,6 +41,9 @@
   gSpacemitK3TokenSpaceGuid.PcdSpacemitAPMURegBase
   gSpacemitK3TokenSpaceGuid.PcdSpacemitAPBSpareRegBase
   gSpacemitK3TokenSpaceGuid.PcdSpacemitAPBClockRegBase
+  gSpacemitK3TokenSpaceGuid.PcdSpacemitAPB2ClockRegBase
+  gSpacemitK3TokenSpaceGuid.PcdSpacemitRcpuSysctrlRegBase
+  gSpacemitK3TokenSpaceGuid.PcdSpacemitRcpuI2sctrlRegBase
 
 [Depex]
   TRUE

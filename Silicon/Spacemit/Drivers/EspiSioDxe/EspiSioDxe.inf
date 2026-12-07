@@ -1,0 +1,49 @@
+## @file
+#  SpacemiT eSPI Super-I/O bridge DXE driver.
+#
+#  Publishes EFI_SIO_PROTOCOL with an ACPI PNP0303 device path so that
+#  the upstream Ps2KeyboardDxe can bind and service the KBC at eSPI
+#  I/O ports 0x60/0x64.
+#
+#  Copyright (c) 2026, SpacemiT Co., Ltd. All rights reserved.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION    = 0x00010006
+  BASE_NAME      = EspiSioDxe
+  FILE_GUID      = 7B4D93E2-1C5F-4A08-B741-3E92D6F08C5A
+  MODULE_TYPE    = DXE_DRIVER
+  VERSION_STRING = 1.0
+  ENTRY_POINT    = EspiSioDxeEntryPoint
+
+[Sources]
+  EspiSioDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  Silicon/Spacemit/SpacemitPkg.dec
+  Silicon/Spacemit/K3/K3.dec
+
+[LibraryClasses]
+  DebugLib
+  DevicePathLib
+  PcdLib
+  UefiBootServicesTableLib
+  UefiDriverEntryPoint
+
+[Protocols]
+  gEfiSioProtocolGuid           ## PRODUCES
+  gEfiDevicePathProtocolGuid    ## PRODUCES
+  gSpacemitK3SkuSelectDoneProtocolGuid  ## CONSUMES
+  gSpacemitEspiProtocolGuid     ## CONSUMES
+
+[Guids]
+  gEfiConsoleInDeviceGuid       ## PRODUCES
+
+[Pcd]
+  gSpacemitK3TokenSpaceGuid.PcdEspiKbcEnable
+
+[Depex]
+  gSpacemitK3SkuSelectDoneProtocolGuid AND gSpacemitEspiProtocolGuid

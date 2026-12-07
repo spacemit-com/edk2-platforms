@@ -41,11 +41,14 @@
   gEfiI2cBusConfigurationManagementProtocolGuid   ## PRODUCES
   gEfiDevicePathProtocolGuid                      ## PRODUCES
   gEfiI2cHostProtocolGuid                         ## CONSUMES
+  gSpacemitSiliconClockCtrlProtocolGuid           ## CONSUMES
   gSpacemitSiliconPinCtrlProtocolGuid             ## CONSUMES
 
 [Pcd]
   gSpacemitTokenSpaceGuid.PcdI2cControllerConfigs
   gSpacemitTokenSpaceGuid.PcdI2cSlaveConfig
+  gSpacemitTokenSpaceGuid.PcdI2cConfigEnableMask
+  gSpacemitTokenSpaceGuid.PcdI2cSlaveEnableMask
 
 [FixedPcd]
   gEfiMdePkgTokenSpaceGuid.PcdDebugPrintErrorLevel

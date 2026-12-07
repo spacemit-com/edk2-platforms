@@ -73,6 +73,8 @@
 #define UFS_K3_POST_POWER_MODE_DELAY_US   10000
 #define UFS_K3_POST_PLL_LOCK_SETTLE_US    5000
 #define UFS_K3_SILENT_RESET_DELAY_US      20
+#define UFS_K3_DME_COMMAND_DELAY_US       1000
+#define UFS_K3_HCE_DISABLE_TIMEOUT_US     10000
 
 #define UFS_SPACEMIT_K3_LIMIT_NUM_LANES_RX  2
 #define UFS_SPACEMIT_K3_LIMIT_NUM_LANES_TX  2
@@ -167,6 +169,15 @@
 #define PA_STALLNOCONFIGTIME      0x15A3
 #define PA_HIBERN8TIME            0x15A7
 #define PA_LOCAL_TX_LCC_ENABLE    0x155E
+#define PA_REMOTEVERINFO          0x15A0
+#define PA_PWRMODEUSERDATA0       0x15B0
+#define PA_PWRMODEUSERDATA1       0x15B1
+#define PA_PWRMODEUSERDATA2       0x15B2
+#define PA_PWRMODEUSERDATA3       0x15B3
+#define PA_PWRMODEUSERDATA4       0x15B4
+#define PA_PWRMODEUSERDATA5       0x15B5
+
+#define UFS_UNIPRO_VER_1_8  5
 
 //
 // Special TX/RX Configuration Attributes
@@ -193,14 +204,23 @@
 
 #define TX_HIBERN8TIME_CAPABILITY  0x000F
 #define RX_HIBERN8TIME_CAPABILITY  0x0092
-#define TX_LCC_ENABLE              0x002D
+#define TX_LCC_ENABLE              0x002C
 #define TX_MIN_ACTIVATETIME        0x0033
+
+#define DME_LOCAL_FC0_PROTECTION_TIMEOUT  0xD041
+#define DME_LOCAL_TC0_REPLAY_TIMEOUT      0xD042
+#define DME_LOCAL_AFC0_REQ_TIMEOUT        0xD043
+
+#define DL_FC0_PROTECTION_TIMEOUT_DEFAULT  8191
+#define DL_TC0_REPLAY_TIMEOUT_DEFAULT      65535
+#define DL_AFC0_REQ_TIMEOUT_DEFAULT        32767
 
 //
 // Special analog reg
 //
 #define ANA_EQ_CTRL_REG_ATTR  0x00CD
 #define ANA_HSGEAR_CTRL_ATTR  0x00C1
+#define TX_BACKDOOR_ATTR      0x00E8
 
 //
 // UIC Command codes
@@ -299,6 +319,8 @@ typedef struct {
   BOOLEAN                               Initialized;
   BOOLEAN                               FirstHceDone;
   UINT32                                ConnectedTxLanes;
+  UFS_PA_LAYER_ATTR                     MaxPwrInfo;
+  BOOLEAN                               MaxPwrInfoValid;
   EFI_CPU_ARCH_PROTOCOL                 *Cpu; // CPU Protocol for cache flush
   SILICON_CLOCKCTRL_PROTOCOL            *ClockCtrl;
   LIST_ENTRY                            DmaAllocList;

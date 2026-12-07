@@ -20,6 +20,7 @@
   SdhciPciHci.c
 
 [Packages]
+  EmbeddedPkg/EmbeddedPkg.dec
   MdePkg/MdePkg.dec
   MdeModulePkg/MdeModulePkg.dec
   Silicon/Spacemit/SpacemitPkg.dec
@@ -27,19 +28,17 @@
 [LibraryClasses]
   BaseLib
   DebugLib
-  IoLib
-  MemoryAllocationLib
   MemoryManagementLib
   UefiBootServicesTableLib
   UefiDriverEntryPoint
   UefiLib
-  UefiRuntimeServicesTableLib
   NonDiscoverableDeviceRegistrationLib
 
 [Protocols]
   gEdkiiSdMmcOverrideProtocolGuid                 ## PRODUCES
   gEdkiiNonDiscoverableDeviceProtocolGuid         ## PRODUCES
   gEfiPciIoProtocolGuid
+  gEmbeddedGpioProtocolGuid                       ## CONSUMES
   gSpacemitSiliconClockCtrlProtocolGuid
   gSpacemitSiliconPinCtrlProtocolGuid
 
@@ -49,6 +48,14 @@
   gSpacemitTokenSpaceGuid.PcdSdCardIsEnabled
   gSpacemitTokenSpaceGuid.PcdSdCardClockRate
   gSpacemitTokenSpaceGuid.PcdSdCardTxDelayCode
+  gSpacemitTokenSpaceGuid.PcdSdioBaseAddress
+  gSpacemitTokenSpaceGuid.PcdSdioControllerName
+  gSpacemitTokenSpaceGuid.PcdSdioIsEnabled
+  gSpacemitTokenSpaceGuid.PcdSdioClockRate
+  gSpacemitTokenSpaceGuid.PcdSdioVmmcGpioPin
+  gSpacemitTokenSpaceGuid.PcdSdioVmmcGpioActiveHigh
+  gSpacemitTokenSpaceGuid.PcdSdioResetGpioPin
+  gSpacemitTokenSpaceGuid.PcdSdioResetGpioActiveHigh
   gSpacemitTokenSpaceGuid.PcdEmmcBaseAddress
   gSpacemitTokenSpaceGuid.PcdEmmcControllerName
   gSpacemitTokenSpaceGuid.PcdEmmcIsEnabled

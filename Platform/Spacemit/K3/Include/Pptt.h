@@ -28,7 +28,8 @@ typedef struct {
 
 typedef struct {
   EFI_ACPI_6_6_PPTT_STRUCTURE_PROCESSOR   Package;
-  PPTT_CLUSTER                            Clusters[2];
+  PPTT_CLUSTER                            Clusters[FixedPcdGet32 (PcdX100ClusterCount) + 
+                                                   FixedPcdGet32 (PcdA100ClusterCount)];
 } PPTT_PACKAGE;
 
 #ifndef NUM_PPTT_PACKAGES
@@ -287,6 +288,42 @@ typedef struct {
     0,                                                    /* NextLevelCache */  \
     SIZE_4MB,                                             /* Size */            \
     4096,                                                 /* NumSets */         \
+    16,                                                   /* NumWays */         \
+    PPTT_CACHE_ATTRS_UNIFIED,                             /* Attrs */           \
+    64,                                                   /* LineSize */        \
+    PPTT_CACHE_ID (2, 16 * (PackageIdx) + (ClusterIdx))   /* CacheId*/          \
+  )                                                                             \
+
+#define PPTT_L1I_CACHE_INIT_A100(CoreId)                    \
+  EFI_ACPI_6_6_PPTT_STRUCTURE_CACHE_INIT (                  \
+    PPTT_CACHE_FLAGS,                 /* Flags */           \
+    0,                                /* NextLevelCache */  \
+    SIZE_32KB,                        /* Size */            \
+    128,                              /* NumSets */         \
+    4,                                /* NumWays */         \
+    PPTT_CACHE_ATTRS_INST,            /* Attrs */           \
+    64,                               /* LineSize */        \
+    PPTT_CACHE_ID (1, (CoreId) * 2)   /* CacheId */         \
+  )
+
+#define PPTT_L1D_CACHE_INIT_A100(CoreId)                        \
+  EFI_ACPI_6_6_PPTT_STRUCTURE_CACHE_INIT (                      \
+    PPTT_CACHE_FLAGS,                     /* Flags */           \
+    0,                                    /* NextLevelCache */  \
+    SIZE_32KB,                            /* Size */            \
+    128,                                  /* NumSets */         \
+    4,                                    /* NumWays */         \
+    PPTT_CACHE_ATTRS_DATA,                /* Attrs */           \
+    64,                                   /* LineSize */        \
+    PPTT_CACHE_ID (1, (CoreId) * 2 + 1)   /* CacheId */         \
+  )                                                             \
+
+#define PPTT_L2_CACHE_INIT_A100(PackageIdx, ClusterIdx)                         \
+  EFI_ACPI_6_6_PPTT_STRUCTURE_CACHE_INIT (                                      \
+    PPTT_CACHE_FLAGS,                                     /* Flags */           \
+    0,                                                    /* NextLevelCache */  \
+    SIZE_1MB,                                             /* Size */            \
+    1024,                                                 /* NumSets */         \
     16,                                                   /* NumWays */         \
     PPTT_CACHE_ATTRS_UNIFIED,                             /* Attrs */           \
     64,                                                   /* LineSize */        \

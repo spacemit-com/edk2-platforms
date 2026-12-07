@@ -40,6 +40,8 @@ STATIC EFI_IMAGE_ID mLogoIds[] = {
   IMAGE_TOKEN (IMG_LOGO),            // SKU 0: DEFAULT
   IMAGE_TOKEN (IMG_LOGO),            // SKU 1: COM260
   IMAGE_TOKEN (IMG_LOGO_FML13V05),   // SKU 2: FML13V05
+  IMAGE_TOKEN (IMG_LOGO),            // SKU 3: EVB
+  IMAGE_TOKEN (IMG_LOGO),            // SKU 4: AIBOOK
 };
 
 /**

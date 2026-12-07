@@ -14,18 +14,25 @@ Size          = 0x00800000 # The size in bytes of the FLASH Device
 ErasePolarity = 1
 
 #
-# The capsule image carries the firmware code only:
-#   [ fit header ][ FvMain ][ dtb ]
-# The NVRAM area lives in FD.MUSE-PicoVar at a fixed NOR flash offset and is
-# not part of the FIT image, so a capsule update never rewrites the variables
-# stored on the board. Keep this region firmware-only and keep the NVRAM start
-# in a fixed offset.
+# The capsule image carries the firmware code and the NVRAM area:
+#   [ fit header ][ FvMain ][ dtb ][ descriptor FV ][ NVRAM FD ]
+# The NVRAM area is still a separate FD on the board (FD.MUSE-PicoVar at NOR
+# offset 0x00700000), so its copy is appended here at its own offset and the
+# update config file writes it back to that same NOR offset.  A capsule update
+# therefore also resets the variables on the board to the built defaults.
 #
 0x00000000|0x00400000
 FILE = $(FIRMWARE_IMAGE)
 
 0x00400000|0x00010000
 FILE = $(WORKSPACE)/$(OUTPUT_DIRECTORY)/$(TARGET)_$(TOOL_CHAIN_TAG)/FV/SYSTEMFIRMWAREDESCRIPTOR.Fv
+
+#
+# MUSE-PicoVar: variable store + FTW working + FTW spare.  Keep this offset in
+# sync with ImageOffset in SystemFirmwareUpdateConfig.ini.
+#
+0x00410000|0x000C0000
+FILE = $(WORKSPACE)/$(OUTPUT_DIRECTORY)/$(TARGET)_$(TOOL_CHAIN_TAG)/FV/MUSE-PICOVAR.fd
 
 [FV.SystemFirmwareUpdateCargo]
 FvAlignment        = 16

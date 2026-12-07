@@ -135,7 +135,7 @@ SdhciHcAndOrMmio (
   IN  UINT8                    Count,
   IN  VOID                     *AndData,
   IN  VOID                     *OrData
-);
+  );
 
 /**
   Wait for the value of the specified MMIO register set to the test value.

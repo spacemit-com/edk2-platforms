@@ -1720,6 +1720,7 @@ DwPcieRootPortArrayDeinit (
   }
 
   FreePool (gDwPcieRootPorts);
+  gDwPcieRootPorts = NULL;
 }
 
 /**

@@ -1,0 +1,32 @@
+## @file
+#  A hook-in library for modules depending on gEdkiiPlatformHasDeviceTreeGuid
+#
+#  Plugging this library instance into the DXE Driver which installs gFdtTableGuid
+#  into EFI System Configuration Table depend on the platform's dynamic decision
+#  whether to expose an DT-based hardware description to the operating system.
+#
+#  Copyright (c) 2026, SpacemiT Co., Ltd. All rights reserved.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001B
+  BASE_NAME                      = PlatformHasDeviceTreeLib
+  FILE_GUID                      = 21470E9A-C8C0-7974-5ACC-79756FAAC33B
+  MODULE_TYPE                    = BASE
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = PlatformHasDeviceTreeLib|DXE_DRIVER
+  CONSTRUCTOR                    = PlatformHasDeviceTreeInitialize
+
+[Sources]
+  PlatformHasDeviceTreeLib.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  EmbeddedPkg/EmbeddedPkg.dec
+
+[Depex]
+  gEdkiiPlatformHasDeviceTreeGuid

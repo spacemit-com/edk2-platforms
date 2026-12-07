@@ -1,0 +1,22 @@
+/** @file
+
+  Copyright (c) 2026, SpacemiT Co., Ltd. All rights reserved.<BR>
+
+  SPDX-License-Identifier: BSD-2-Clause-Patent
+
+**/
+
+#langdef en-US  "English"
+
+#string STR_NULL_STRING                         #language en-US ""
+
+#string STR_PLATFORM_CONFIG_FORMSET_TITLE       #language en-US "Platform Configuration"
+#string STR_PLATFORM_CONFIG_FORMSET_HELP        #language en-US "Configure platform settings."
+
+#string STR_ACPI_FORM_TITLE                     #language en-US "ACPI/DTB Selection"
+#string STR_ACPI_FORM_HELP                      #language en-US "Select the hardware description that will be exposed to the O/S."
+
+#string STR_ACPI_PREF_PROMPT                    #language en-US "O/S Hardware Description"
+#string STR_ACPI_PREF_HELP                      #language en-US "Select the hardware description that will be exposed to the O/S."
+#string STR_ACPI_PREF_DT                        #language en-US "Device Tree"
+#string STR_ACPI_PREF_ACPI                      #language en-US "ACPI"

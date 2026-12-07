@@ -1,0 +1,48 @@
+#/** @file
+#
+#    Copyright (c) 2024, SpacemiT Co., Ltd. All rights reserved.
+#    Copyright (c) 2015, Hisilicon Limited. All rights reserved.
+#    Copyright (c) 2015, Linaro Limited. All rights reserved.
+#
+#    SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+#**/
+
+
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = ProcessorSubClass
+  FILE_GUID                      = f9d04092-303e-47a8-98cc-d43a82e9329e
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = ProcessorSubClassEntryPoint
+
+[Sources]
+  ProcessorSubClass.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  Platform/RISC-V/PlatformPkg/RiscVPlatformPkg.dec
+  Silicon/RISC-V/ProcessorPkg/RiscVProcessorPkg.dec
+  Silicon/Spacemit/SpacemitPkg.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  MemoryAllocationLib
+  BaseMemoryLib
+  BaseLib
+  DebugLib
+  PcdLib
+  PrintLib
+  UefiBootServicesTableLib
+  CustomizedRiscVSbiLib
+
+[Pcd]
+  gUefiRiscVPlatformPkgTokenSpaceGuid.PcdHartCount
+
+[Protocols]
+  gEfiSmbiosProtocolGuid         # CONSUMED
+
+[Depex]
+  gEfiSmbiosProtocolGuid

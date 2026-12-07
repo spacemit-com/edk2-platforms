@@ -1,0 +1,50 @@
+## @file
+#
+# Copyright (c) 2026, SpacemiT Co., Ltd. All rights reserved.
+#
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+
+[Defines]
+  INF_VERSION                    = 0x0001001B
+  BASE_NAME                      = EcHostDxe
+  FILE_GUID                      = 7EAF59D7-7BDC-43BC-81F1-6A3247AE362B
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = EcHostDxeEntryPoint
+
+[Sources]
+  EcHostDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  Silicon/Spacemit/SpacemitPkg.dec
+  Silicon/Spacemit/K3/K3.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+  MemoryAllocationLib
+  PcdLib
+  SpacemitEcLib
+  TimerLib
+  SynchronizationLib
+  UefiBootServicesTableLib
+  UefiDriverEntryPoint
+  UefiLib
+
+[Protocols]
+  gSpacemitEspiProtocolGuid
+  gSpacemitEcHostProtocolGuid
+
+[Guids]
+  gEdkiiPlatformHasAcpiGuid
+  gEfiEventExitBootServicesGuid
+
+[FixedPcd]
+  gSpacemitK3TokenSpaceGuid.PcdEspiShmBaseAddress
+  gSpacemitK3TokenSpaceGuid.PcdEspiShmSize
+
+[Depex]
+  gSpacemitEspiProtocolGuid

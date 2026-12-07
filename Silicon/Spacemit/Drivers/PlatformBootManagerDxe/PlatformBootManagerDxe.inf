@@ -1,0 +1,72 @@
+#/** @file
+#
+#  Copyright (c) 2026, Spacemit Co., Ltd. All rights reserved.<BR>
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+#**/
+
+[Defines]
+  INF_VERSION                    = 0x0001000B
+  BASE_NAME                      = PlatformBootManagerDxe
+  FILE_GUID                      = FB169AC0-B68C-5FE7-0C27-7BF371153229
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = PlatformBootManagerDxeEntryPoint
+
+[Sources]
+  PlatformBootManagerDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  Silicon/Spacemit/SpacemitPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  UefiLib
+  PcdLib
+  DebugLib
+  PrintLib
+  BaseMemoryLib
+  MemoryAllocationLib
+  DevicePathLib
+  UefiBootManagerLib
+  SecurityManagementLib
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+  UefiRuntimeServicesTableLib
+  UefiScsiLib
+  GenericBdsLib
+
+[Pcd]
+  gEfiMdeModulePkgTokenSpaceGuid.PcdProgressCodeOsLoaderLoad
+  gEfiMdeModulePkgTokenSpaceGuid.PcdProgressCodeOsLoaderStart
+  gSpacemitTokenSpaceGuid.PcdDefaultBootPriority
+
+[Guids]
+  gEfiGlobalVariableGuid
+  gEfiEndOfDxeEventGroupGuid
+  gEfiEventExitBootServicesGuid
+  gEfiDiskInfoAhciInterfaceGuid
+  gEfiDiskInfoIdeInterfaceGuid
+  gEfiDiskInfoScsiInterfaceGuid
+  gEfiDiskInfoUfsInterfaceGuid
+  gEfiDiskInfoSdMmcInterfaceGuid
+  gEfiSasDevicePathGuid
+  gSpacemitProductVariableGuid
+
+[Protocols]
+  gEfiVariableWriteArchProtocolGuid
+  gEfiSimpleFileSystemProtocolGuid
+  gEfiRscHandlerProtocolGuid
+  gEfiFirmwareVolume2ProtocolGuid
+  gEfiPciIoProtocolGuid
+  gEfiDiskInfoProtocolGuid
+  gEfiScsiIoProtocolGuid
+  gEfiExtScsiPassThruProtocolGuid
+  gEfiScsiPassThruProtocolGuid
+  gEdkiiPlatformBootManagerProtocolGuid
+
+[Depex]
+  gEfiRscHandlerProtocolGuid

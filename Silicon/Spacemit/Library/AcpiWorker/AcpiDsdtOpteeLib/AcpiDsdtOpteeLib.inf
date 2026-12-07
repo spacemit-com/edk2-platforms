@@ -1,0 +1,38 @@
+## @file
+#  ACPI worker: Fix up OP-TEE related objects in DSDT
+#
+#  Copyright (c) 2025, SpacemiT Co., Ltd. All rights reserved.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+
+[Defines]
+  INF_VERSION                     = 0x0001001b
+  BASE_NAME                       = AcpiDsdtOpteeLib
+  FILE_GUID                       = 0B4E3E51-8C39-49C8-9B9C-7E0E5FAD9D8D
+  MODULE_TYPE                     = DXE_DRIVER
+  VERSION_STRING                  = 1.0
+  LIBRARY_CLASS                   = NULL|DXE_DRIVER
+  CONSTRUCTOR                     = AcpiDsdtOpteeLibConstructor
+  DESTRUCTOR                      = AcpiDsdtOpteeLibDestructor
+
+[Sources]
+  AcpiDsdtOpteeLib.c
+  Aml.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  DynamicTablesPkg/DynamicTablesPkg.dec
+  Silicon/Spacemit/SpacemitPkg.dec
+
+[LibraryClasses]
+  AcpiWorkerLib
+  AmlHelperLib
+  AmlLib
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+  FdtHelperLib
+  FdtLib
+  MemoryAllocationLib
